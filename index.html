@@ -53,6 +53,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .lvl-chip { font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em; background: var(--pink); color: #1a0c14; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
 .lvl-bar { width: 72px; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .lvl-bar i { display: block; height: 100%; background: var(--cyan); width: 0; transition: width .6s ease; }
+.update-btn { background: var(--cyan); color: #06221f; border: 0; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .65; } }
+.ver { font-size: 11px; color: var(--muted); text-align: center; margin: 0; }
 .icon-btn { background: none; border: 0; padding: 6px; color: var(--muted); display: grid; place-items: center; }
 .icon-btn svg { width: 22px; height: 22px; }
 
@@ -207,6 +210,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   <header class="topbar">
     <span class="brand">Quest<b>Map</b></span>
     <span class="lvl"><span class="lvl-chip" id="lvlChip">LVL 1</span><span class="lvl-bar"><i id="lvlBar"></i></span></span>
+    <button class="update-btn" id="btnUpdate" type="button" hidden>Update</button>
     <button class="icon-btn" id="btnSettings" type="button" aria-label="Settings" title="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -281,6 +285,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     <label class="field"><span>Restore from backup code</span><textarea id="s-import" placeholder="Paste a backup code here"></textarea></label>
     <div class="pos-row"><button type="button" class="btn sm" id="s-restore">Restore</button><span id="s-restoreMsg" class="hint"></span></div>
     <p class="err" id="s-err"></p>
+    <div class="pos-row"><button type="button" class="btn sm" id="s-checkUpdate">Check for updates</button><span id="s-updMsg" class="hint"></span></div>
+    <p class="ver" id="s-ver"></p>
     <button type="button" class="btn" id="s-close">Done</button>
   </div>
 </div>
@@ -322,6 +328,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
+  const APP_VERSION = "2026.12.27-1411";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -889,6 +896,30 @@ details.passed summary::-webkit-details-marker { display: none; }
   // picking a quest from the full list shows it on the map
   $("list").addEventListener("click", (e) => { if (sheetState === "expanded" && e.target.closest(".row")) setSheet("normal"); });
 
+  // ---------- in-app updates (home screen apps don't refresh on their own) ----------
+  let latestVersion = null;
+  async function checkUpdate() {
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      const j = await r.json();
+      latestVersion = j.version;
+      $("btnUpdate").hidden = !latestVersion || latestVersion === APP_VERSION;
+      return latestVersion !== APP_VERSION;
+    } catch (e) { return null; }
+  }
+  function applyUpdate() { save(); location.replace(location.pathname + "?v=" + encodeURIComponent(latestVersion || Date.now())); }
+  $("btnUpdate").addEventListener("click", applyUpdate);
+  $("s-ver").textContent = "Version " + APP_VERSION;
+  $("s-checkUpdate").addEventListener("click", async () => {
+    $("s-updMsg").textContent = "Checking…";
+    const has = await checkUpdate();
+    if (has === true) { $("s-updMsg").textContent = "Update found. Reloading…"; setTimeout(applyUpdate, 400); }
+    else if (has === false) $("s-updMsg").textContent = "You're on the latest version.";
+    else $("s-updMsg").textContent = "Couldn't check. Are you online?";
+  });
+  // ask the browser not to clear our saved data
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
   // ---------- boot ----------
   load();
   settleWeeks();
@@ -896,7 +927,8 @@ details.passed summary::-webkit-details-marker { display: none; }
   renderTabs(); render(); fitAll();
   try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); checkUpdate(); } });
+  checkUpdate();
   new ResizeObserver(() => map.invalidateSize()).observe($("mapWrap"));
 })();
 </script>
