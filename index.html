@@ -226,7 +226,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="hud" id="hud"></div>
     <div class="card" id="card" hidden></div>
     <div class="map-ctrls">
-      <button class="ctrl" id="btnLocate" type="button">Locate me <kbd>L</kbd></button>
+      <button class="ctrl" id="btnLocate" type="button">Track me <kbd>L</kbd></button>
       <button class="ctrl" id="btnRecenter" type="button">Recenter <kbd>R</kbd></button>
     </div>
     <div class="banner" id="banner" hidden><span id="bannerText">Tap the map to drop the pin</span><button class="link-btn strong" id="bannerCancel" type="button">Cancel</button></div>
@@ -282,7 +282,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       <div class="results" id="s-results"></div>
       <div class="picked" id="s-picked"></div>
       <div class="pos-row"><button type="button" class="link-btn strong" id="s-pin">Drop pin on map</button><button type="button" class="link-btn strong" id="s-here">Use my location</button></div>
-      <p class="hint">Distances and routes start from home, or from your live location after you tap Locate me.</p>
+      <p class="hint">Distances and routes start from home, or from your live location while Track me is on.</p>
     </div>
     <h4>Backup</h4>
     <p class="hint">Your quests live in this browser only. Copy the backup code somewhere safe, or paste it on another device to move your progress.</p>
@@ -333,7 +333,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1437";
+  const APP_VERSION = "2026.12.27-1504";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -539,12 +539,12 @@ details.passed summary::-webkit-details-marker { display: none; }
   const MODES = { foot: { label: "Walk", server: "routed-foot", apple: "w" }, bike: { label: "Bike", server: "routed-bike" }, car: { label: "Drive", server: "routed-car", apple: "d" }, transit: { label: "Transit", apple: "r" } };
   const routeCache = {};
   const mode = () => (MODES[state.profile.travelMode] ? state.profile.travelMode : "foot");
-  function routeKey(q) { const o = origin(); if (!o || !hasPos(q)) return null; return mode() + ":" + o.lat.toFixed(4) + "," + o.lng.toFixed(4) + ">" + q.lat.toFixed(5) + "," + q.lng.toFixed(5); }
+  function routeKey(q) { const o = state.routeOrigin || origin(); if (!o || !hasPos(q)) return null; return mode() + ":" + o.lat.toFixed(4) + "," + o.lng.toFixed(4) + ">" + q.lat.toFixed(5) + "," + q.lng.toFixed(5); }
   function routeFor(q) { const k = routeKey(q); if (!k) return null; if (mode() === "transit") return { transit: true }; return routeCache[k] || null; }
   async function ensureRoute(q) {
     const k = routeKey(q); if (!k || routeCache[k] || mode() === "transit") return;
     routeCache[k] = { pending: true };
-    const o = origin();
+    const o = state.routeOrigin || origin();
     const url = "https://routing.openstreetmap.de/" + MODES[mode()].server + "/route/v1/driving/" + o.lng + "," + o.lat + ";" + q.lng + "," + q.lat + "?overview=full&geometries=geojson";
     try {
       const r = await fetch(url); const j = await r.json();
@@ -605,7 +605,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       else eta.textContent = "Couldn't get a route right now. Try again later or tap Directions.";
       card.appendChild(eta);
     } else if (hasPos(q)) {
-      card.appendChild(el("p", { class: "eta", style: "color:var(--muted)", text: "Set your home address (⚙️) or tap Locate me to see travel times." }));
+      card.appendChild(el("p", { class: "eta", style: "color:var(--muted)", text: "Set your home address (⚙️) or tap Track me to see travel times." }));
     }
     if (q.type === "goal") {
       const n = weekCount(q), need = q.perWeek || 1;
@@ -778,19 +778,64 @@ details.passed summary::-webkit-details-marker { display: none; }
   });
   $("bannerCancel").addEventListener("click", (e) => { e.stopPropagation(); stopPlacing(); });
 
-  // locate & recenter
-  async function locate() {
-    const b = $("btnLocate"); const old = b.firstChild.textContent; b.firstChild.textContent = "Locating… ";
-    try {
-      state.me = await getLocation();
-      if (meMarker) map.removeLayer(meMarker);
-      meMarker = L.marker([state.me.lat, state.me.lng], { interactive: false, icon: L.divIcon({ className: "", html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
-      map.setView([state.me.lat, state.me.lng], 15);
-      render();
-    } catch (e) {
-      showFx({ fail: true, big: "No signal", sub: "Location is off for this site.\nAllow it in your browser settings, or set a home address." });
-    } finally { b.firstChild.textContent = old; }
+  // live location tracking
+  let watchId = null, following = false, accCircle = null, lastRender = 0, arrivedFor = null;
+  function placeMe(acc) {
+    const ll = [state.me.lat, state.me.lng];
+    if (!meMarker) meMarker = L.marker(ll, { interactive: false, zIndexOffset: 2000, icon: L.divIcon({ className: "", html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
+    else meMarker.setLatLng(ll);
+    if (acc && acc < 500) {
+      if (!accCircle) accCircle = L.circle(ll, { radius: acc, color: "#3ee0d0", weight: 1, opacity: .5, fillOpacity: .08, interactive: false }).addTo(map);
+      else { accCircle.setLatLng(ll); accCircle.setRadius(acc); }
+    }
   }
+  function updateLocateLabel() {
+    const b = $("btnLocate").firstChild;
+    b.textContent = watchId === null ? "Track me " : (following ? "Stop tracking " : "Follow me ");
+    $("btnLocate").style.color = watchId === null ? "" : "var(--cyan)";
+  }
+  function onPosition(p) {
+    const first = !state.me;
+    state.me = { lat: p.coords.latitude, lng: p.coords.longitude };
+    // routes are re-fetched only after moving ~75 m, so the free routing server isn't hammered
+    if (!state.routeOrigin || haversineKm(state.routeOrigin, state.me) > 0.075) state.routeOrigin = { ...state.me };
+    placeMe(p.coords.accuracy);
+    if (following) map.panTo([state.me.lat, state.me.lng], { animate: true });
+    if (first) map.setView([state.me.lat, state.me.lng], 16);
+    checkArrival();
+    const now = Date.now();
+    if (now - lastRender > 1500) { lastRender = now; renderMap(); renderCard(); renderList(); }
+  }
+  function checkArrival() {
+    const q = state.quests.find((x) => x.id === state.profile.waypoint);
+    if (!q || !hasPos(q) || isDone(q) || !state.me) return;
+    if (haversineKm(state.me, q) < 0.08 && arrivedFor !== q.id) {
+      arrivedFor = q.id; state.selected = q.id; state.cardHidden = false;
+      showFx({ fail: false, big: "You've arrived", sub: q.title.toUpperCase() + "\nTAP " + (q.type === "goal" ? "CHECK IN" : "COMPLETE") + " WHEN DONE" });
+      render();
+    }
+  }
+  function startTracking() {
+    if (!navigator.geolocation) { showFx({ fail: true, big: "No signal", sub: "This browser can't share your location." }); return; }
+    following = true;
+    watchId = navigator.geolocation.watchPosition(onPosition, (err) => {
+      if (err.code === 1) { stopTracking(); showFx({ fail: true, big: "No signal", sub: "Location is off for this site.\nAllow it in Settings > Privacy > Location Services > Safari Websites." }); }
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    state.profile.tracking = true; save(); updateLocateLabel();
+  }
+  function stopTracking() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null; following = false; state.me = null; state.routeOrigin = null;
+    if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
+    if (accCircle) { map.removeLayer(accCircle); accCircle = null; }
+    state.profile.tracking = false; save(); updateLocateLabel(); render();
+  }
+  function locate() {
+    if (watchId === null) startTracking();
+    else if (!following) { following = true; if (state.me) map.panTo([state.me.lat, state.me.lng]); updateLocateLabel(); }
+    else stopTracking();
+  }
+  map.on("dragstart", () => { if (following) { following = false; updateLocateLabel(); } });
   $("btnLocate").addEventListener("click", locate);
   $("btnRecenter").addEventListener("click", fitAll);
   $("btnMain").addEventListener("click", mainAction);
@@ -977,6 +1022,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); fitAll();
+  if (state.profile.tracking) startTracking();
   try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); checkUpdate(); } });
