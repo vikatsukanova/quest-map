@@ -76,6 +76,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .02em;
   background: var(--c); color: #14101a; box-shadow: 0 0 0 3px rgba(14,17,25,.85), 0 2px 8px rgba(0,0,0,.5); cursor: pointer; }
 .pin.done { opacity: .5; }
+.pin svg { width: 19px; height: 19px; stroke-width: 2.4; }
+.badge svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.card-head .badge svg { width: 18px; height: 18px; }
 .pin-fav { position: absolute; top: -7px; right: -7px; font-size: 13px; line-height: 1; color: #f4c64f; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
 .card-fav { align-self: flex-start; background: none; border: 1px solid var(--line, rgba(255,255,255,.18)); border-radius: 999px; color: var(--muted); font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .06em; padding: 3px 10px; margin-left: auto; white-space: nowrap; }
 .card-fav[aria-pressed="true"] { color: #141722; background: #f4c64f; border-color: #f4c64f; }
@@ -402,7 +405,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1850";
+  const APP_VERSION = "2026.12.27-1857";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -572,7 +575,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const multi = locs(q).length > 1;
       locs(q).forEach((p, li) => {
         const near = sel && t && p.lat === t.lat && p.lng === t.lng;
-        const html = '<div class="pin' + (near ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + (sel && !near ? ";opacity:.85" : "") + '">' + esc(initials(q.title)) + (p.fav ? '<span class="pin-fav">★</span>' : "") +
+        const html = '<div class="pin' + (near ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + (sel && !near ? ";opacity:.85" : "") + '">' + svgIcon(catOf(q).icon) + (p.fav ? '<span class="pin-fav">★</span>' : "") +
           (near ? '<span class="pin-dist">' + esc((routeFor(q) && routeFor(q).dur) ? fmtDur(routeFor(q).dur) : distLabel(q)) + "</span>" : "") + "</div>";
         const key = q.id + ":" + li; keep.add(key);
         const hit = pinCache.get(key);
@@ -712,7 +715,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!q || state.placing || state.cardHidden) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = "";
     card.appendChild(el("div", { class: "card-head" }, [
-      el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
+      el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
       el("h2", { text: q.title }),
       tgt(q) ? el("button", { type: "button", class: "card-fav", "aria-pressed": String(!!tgt(q).fav), title: "Show this place in your Faves tab", text: tgt(q).fav ? "★ FAVE" : "☆ FAVE", onclick: () => toggleFav(q, tgt(q)) }) : null,
       el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
@@ -792,7 +795,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       sel = sel && t && t.lat === p.lat && t.lng === p.lng;
     } else if (q.type === "goal") right = weekCount(q) + "/" + (q.perWeek || 1) + " wk" + (hasLoc(q) && origin() ? " · " + distLabel(q) : "");
     return el("button", { type: "button", class: "row" + (sel ? " sel" : "") + (done ? " done" : ""), onclick: () => select(q.id, true, li) }, [
-      el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
+      el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
       el("span", { class: "t", text: label }),
       el("span", { class: "d", text: right }),
       el("span", { class: "chk", text: done ? "✓" : (q.id === state.profile.waypoint ? "◆" : "") })
