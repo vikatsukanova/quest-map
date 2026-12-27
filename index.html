@@ -226,7 +226,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="hud" id="hud"></div>
     <div class="card" id="card" hidden></div>
     <div class="map-ctrls">
-      <button class="ctrl" id="btnLocate" type="button">Track me <kbd>L</kbd></button>
+      <button class="ctrl" id="btnLocateOnce" type="button">Locate me <kbd>L</kbd></button>
+      <button class="ctrl" id="btnLocate" type="button">Track me <kbd>T</kbd></button>
       <button class="ctrl" id="btnRecenter" type="button">Recenter <kbd>R</kbd></button>
     </div>
     <div class="banner" id="banner" hidden><span id="bannerText">Tap the map to drop the pin</span><button class="link-btn strong" id="bannerCancel" type="button">Cancel</button></div>
@@ -333,7 +334,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1504";
+  const APP_VERSION = "2026.12.27-1509";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -811,7 +812,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!q || !hasPos(q) || isDone(q) || !state.me) return;
     if (haversineKm(state.me, q) < 0.08 && arrivedFor !== q.id) {
       arrivedFor = q.id; state.selected = q.id; state.cardHidden = false;
-      showFx({ fail: false, big: "You've arrived", sub: q.title.toUpperCase() + "\nTAP " + (q.type === "goal" ? "CHECK IN" : "COMPLETE") + " WHEN DONE" });
+      stopTracking(true);
+      showFx({ fail: false, big: "You've arrived", sub: q.title.toUpperCase() + "\nTAP " + (q.type === "goal" ? "CHECK IN" : "COMPLETE") + " WHEN DONE\nTRACKING OFF" });
       render();
     }
   }
@@ -823,11 +825,14 @@ details.passed summary::-webkit-details-marker { display: none; }
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
     state.profile.tracking = true; save(); updateLocateLabel();
   }
-  function stopTracking() {
+  function stopTracking(keepPosition) {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null; following = false; state.me = null; state.routeOrigin = null;
-    if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
+    watchId = null; following = false;
     if (accCircle) { map.removeLayer(accCircle); accCircle = null; }
+    if (!keepPosition) {
+      state.me = null; state.routeOrigin = null;
+      if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
+    }
     state.profile.tracking = false; save(); updateLocateLabel(); render();
   }
   function locate() {
@@ -835,6 +840,19 @@ details.passed summary::-webkit-details-marker { display: none; }
     else if (!following) { following = true; if (state.me) map.panTo([state.me.lat, state.me.lng]); updateLocateLabel(); }
     else stopTracking();
   }
+  async function locateOnce() {
+    const b = $("btnLocateOnce").firstChild; b.textContent = "Locating… ";
+    try {
+      const p = await new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }) : rej(new Error("unsupported")));
+      state.me = { lat: p.coords.latitude, lng: p.coords.longitude }; state.routeOrigin = { ...state.me };
+      placeMe(p.coords.accuracy);
+      map.setView([state.me.lat, state.me.lng], 16);
+      render();
+    } catch (e) {
+      showFx({ fail: true, big: "No signal", sub: "Location is off for this site.\nAllow it in Settings > Privacy > Location Services > Safari Websites." });
+    } finally { b.textContent = "Locate me "; }
+  }
+  $("btnLocateOnce").addEventListener("click", () => { if (watchId !== null) stopTracking(true); locateOnce(); });
   map.on("dragstart", () => { if (following) { following = false; updateLocateLabel(); } });
   $("btnLocate").addEventListener("click", locate);
   $("btnRecenter").addEventListener("click", fitAll);
@@ -952,7 +970,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (e.target.closest && e.target.closest("input, textarea")) return;
     if (e.key === "Escape") { if (state.placing) stopPlacing(); else if (!$("modal").hidden) $("modal").hidden = true; else if (!$("settings").hidden) $("settings").hidden = true; else $("fx").hidden = true; }
     if (!$("modal").hidden || !$("settings").hidden) return;
-    if (e.key === "l" || e.key === "L") locate();
+    if (e.key === "l" || e.key === "L") locateOnce();
+    if (e.key === "t" || e.key === "T") locate();
     if (e.key === "r" || e.key === "R") fitAll();
   });
 
