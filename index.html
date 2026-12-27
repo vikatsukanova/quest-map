@@ -121,6 +121,10 @@ a.link-btn { color: var(--cyan); }
 .collapsed .tabs, .collapsed .list, .collapsed .footer { display: none; }
 .collapsed .sheet { flex: none; }
 .collapsed .map-wrap { flex: 1 1 auto; }
+.expanded .map-wrap { flex: 0 0 56px; min-height: 0; }
+.expanded .map-wrap .card, .expanded .map-wrap .hud, .expanded .map-wrap .map-ctrls, .expanded .leaflet-control-attribution { display: none; }
+.expanded .sheet { flex: 1 1 auto; border-radius: 14px 14px 0 0; margin-top: -14px; position: relative; z-index: 900; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+.sheet { transition: border-radius .2s ease; }
 .card-x { margin-left: auto; align-self: flex-start; background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 2px 4px 8px; }
 .card-x:hover { color: var(--text); }
 .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); flex: none;
@@ -848,35 +852,49 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (e.key === "r" || e.key === "R") fitAll();
   });
 
-  // ---------- collapsible quest sheet ----------
-  function setCollapsed(c) {
-    $("app").classList.toggle("collapsed", c);
+  // ---------- quest sheet: collapsed / normal / expanded ----------
+  const SHEET_STATES = ["collapsed", "normal", "expanded"];
+  let sheetState = "normal";
+  function setSheet(st) {
+    sheetState = st;
+    $("app").classList.toggle("collapsed", st === "collapsed");
+    $("app").classList.toggle("expanded", st === "expanded");
     const q = state.quests.find((x) => x.id === state.selected);
     $("handleText").textContent = "Show quests" + (q ? " · " + q.title : "");
-    try { localStorage.setItem("questmap-collapsed", c ? "1" : "0"); } catch (e) {}
-    setTimeout(() => map.invalidateSize(), 50);
+    try { localStorage.setItem("questmap-sheet", st); } catch (e) {}
+    setTimeout(() => map.invalidateSize(), 60);
   }
-  const isCollapsed = () => $("app").classList.contains("collapsed");
+  const step = (dir) => { const i = SHEET_STATES.indexOf(sheetState) + dir; if (i >= 0 && i < SHEET_STATES.length) setSheet(SHEET_STATES[i]); };
   let swipeY = null, swiped = false;
-  const sheetTop = [$("handle"), $("tabs")];
-  sheetTop.forEach((n) => {
+  [$("handle"), $("tabs")].forEach((n) => {
     n.addEventListener("touchstart", (e) => { swipeY = e.touches[0].clientY; swiped = false; }, { passive: true });
     n.addEventListener("touchmove", (e) => {
       if (swipeY === null) return;
       const dy = e.touches[0].clientY - swipeY;
-      if (dy > 40 && !isCollapsed()) { setCollapsed(true); swipeY = null; swiped = true; }
-      else if (dy < -30 && isCollapsed()) { setCollapsed(false); swipeY = null; swiped = true; }
+      if (dy > 40) { step(-1); swipeY = null; swiped = true; }
+      else if (dy < -35) { step(1); swipeY = null; swiped = true; }
     }, { passive: true });
     n.addEventListener("touchend", () => { swipeY = null; }, { passive: true });
   });
-  $("handle").addEventListener("click", () => { if (swiped) { swiped = false; return; } setCollapsed(!isCollapsed()); });
+  // in the full list, pulling down while already scrolled to the top goes back to the map
+  let listY = null;
+  $("list").addEventListener("touchstart", (e) => { listY = (sheetState === "expanded" && $("list").scrollTop <= 0) ? e.touches[0].clientY : null; }, { passive: true });
+  $("list").addEventListener("touchmove", (e) => { if (listY !== null && e.touches[0].clientY - listY > 70) { setSheet("normal"); listY = null; } }, { passive: true });
+  $("handle").addEventListener("click", () => {
+    if (swiped) { swiped = false; return; }
+    setSheet(sheetState === "normal" ? "expanded" : "normal");
+  });
+  // tapping the little map strip in the full list returns to the map
+  $("mapWrap").addEventListener("click", () => { if (sheetState === "expanded") setSheet("normal"); }, true);
+  // picking a quest from the full list shows it on the map
+  $("list").addEventListener("click", (e) => { if (sheetState === "expanded" && e.target.closest(".row")) setSheet("normal"); });
 
   // ---------- boot ----------
   load();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); fitAll();
-  try { if (localStorage.getItem("questmap-collapsed") === "1") setCollapsed(true); } catch (e) {}
+  try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); } });
   new ResizeObserver(() => map.invalidateSize()).observe($("mapWrap"));
