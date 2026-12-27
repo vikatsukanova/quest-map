@@ -193,7 +193,12 @@ details.passed summary::-webkit-details-marker { display: none; }
 .results button { text-align: left; background: #161a26; border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; line-height: 1.35; }
 .results button:hover { border-color: var(--cyan); }
 .pos-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
-.picked { font-size: 13px; color: var(--cyan); overflow-wrap: anywhere; }
+.picked { font-size: 13px; color: var(--cyan); overflow-wrap: anywhere; display: grid; gap: 4px; }
+.loc-row { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.loc-row span { min-width: 0; overflow-wrap: anywhere; }
+.res-item { display: flex; gap: 10px; align-items: flex-start; background: #161a26; border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; line-height: 1.35; cursor: pointer; }
+.res-item input { margin-top: 2px; accent-color: var(--pink); width: 16px; height: 16px; flex: none; }
+.res-item small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
 .err { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
@@ -260,11 +265,12 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="field"><span>Category</span><div class="seg" id="q-cat"></div></div>
     <div class="field"><span id="xpLabel">XP reward</span><div class="seg" id="q-xp"></div></div>
     <label class="field"><span>Briefing (optional)</span><textarea id="q-note" maxlength="160" placeholder="What does mission success look like?"></textarea></label>
-    <div class="field"><span>Address</span>
-      <div class="addr-row"><input id="q-addr" placeholder="Search a place or address" autocomplete="off"><button type="button" class="btn sm" id="q-search">Search</button></div>
+    <div class="field"><span>Locations</span>
+      <div class="addr-row"><input id="q-addr" placeholder="Store name or address" autocomplete="off"><button type="button" class="btn sm" id="q-search">Search</button></div>
+      <p class="hint">Search a store name to find every branch around the area shown on the map. Zoom the map out first to cover more of the city.</p>
       <div class="results" id="q-results"></div>
       <div class="picked" id="q-picked"></div>
-      <div class="pos-row"><button type="button" class="link-btn strong" id="q-pin">Drop pin on map instead</button><button type="button" class="link-btn strong" id="q-here">Use my location</button></div>
+      <div class="pos-row"><button type="button" class="link-btn strong" id="q-pin">Drop a pin on the map</button><button type="button" class="link-btn strong" id="q-here">Use my location</button></div>
     </div>
     <p class="err" id="q-err"></p>
     <div class="modal-actions">
@@ -334,7 +340,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1509";
+  const APP_VERSION = "2026.12.27-1551";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -364,6 +370,16 @@ details.passed summary::-webkit-details-marker { display: none; }
   const levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, xp || 0) / 100)) + 1;
   const catOf = (q) => CATS[q.cat] || CATS.fun;
   const hasPos = (p) => p && typeof p.lat === "number" && typeof p.lng === "number";
+  // a quest can have several store locations; routes go to the closest one
+  const locs = (q) => Array.isArray(q.locations) && q.locations.length ? q.locations : (hasPos(q) ? [{ lat: q.lat, lng: q.lng, address: q.address || "" }] : []);
+  const hasLoc = (q) => locs(q).length > 0;
+  function tgt(q) {
+    const all = locs(q); if (!all.length) return null;
+    const o = state.routeOrigin || origin(); if (!o || all.length === 1) return all[0];
+    let best = all[0], bd = Infinity;
+    all.forEach((p) => { const d = haversineKm(o, p); if (d < bd) { bd = d; best = p; } });
+    return best;
+  }
   function haversineKm(a, b) {
     const R = 6371, t = Math.PI / 180;
     const dLat = (b.lat - a.lat) * t, dLng = (b.lng - a.lng) * t;
@@ -372,9 +388,9 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   const origin = () => (hasPos(state.me) ? state.me : (hasPos(state.profile.home) ? state.profile.home : null));
   function distLabel(q) {
-    if (!hasPos(q)) return "no address";
+    if (!hasLoc(q)) return "no address";
     const o = origin(); if (!o) return "";
-    const k = haversineKm(o, q);
+    const k = haversineKm(o, tgt(q));
     return k < 1 ? Math.round(k * 1000 / 10) * 10 + " m" : (k < 10 ? k.toFixed(1) : Math.round(k)) + " km";
   }
   const weekCount = (q, wkStart) => { const s = wkStart || thisWeek(); const e = dayStr(addDays(parseDay(s), 7)); return (q.log || []).filter((d) => d >= s && d < e).length; };
@@ -454,7 +470,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   let routeLine = null, homeMarker = null, meMarker = null;
 
   function fitAll() {
-    const pts = state.quests.filter(hasPos).map((q) => [q.lat, q.lng]);
+    const pts = []; state.quests.forEach((q) => locs(q).forEach((p) => pts.push([p.lat, p.lng])));
     if (hasPos(state.profile.home)) pts.push([state.profile.home.lat, state.profile.home.lng]);
     if (hasPos(state.me)) pts.push([state.me.lat, state.me.lng]);
     if (pts.length > 1) map.fitBounds(pts, { padding: [50, 50], maxZoom: 16 });
@@ -465,13 +481,15 @@ details.passed summary::-webkit-details-marker { display: none; }
   function renderMap() {
     pinLayer.clearLayers();
     state.quests.forEach((q) => {
-      if (!hasPos(q)) return;
-      const sel = q.id === state.selected;
-      const html = '<div class="pin' + (sel ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + '">' + esc(initials(q.title)) +
-        (sel ? '<span class="pin-dist">' + esc((routeFor(q) && routeFor(q).dur) ? fmtDur(routeFor(q).dur) : distLabel(q)) + "</span>" : "") + "</div>";
-      const m = L.marker([q.lat, q.lng], { icon: L.divIcon({ className: "pin-wrap", html, iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: true, title: q.title, zIndexOffset: sel ? 1000 : 0 });
-      m.on("click", () => { if (!state.placing) select(q.id, false); });
-      pinLayer.addLayer(m);
+      const sel = q.id === state.selected, t = tgt(q);
+      locs(q).forEach((p) => {
+        const near = sel && t && p.lat === t.lat && p.lng === t.lng;
+        const html = '<div class="pin' + (near ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + (sel && !near ? ";opacity:.85" : "") + '">' + esc(initials(q.title)) +
+          (near ? '<span class="pin-dist">' + esc((routeFor(q) && routeFor(q).dur) ? fmtDur(routeFor(q).dur) : distLabel(q)) + "</span>" : "") + "</div>";
+        const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "pin-wrap", html, iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: true, title: q.title + (p.address ? " · " + shortAddr(p.address) : ""), zIndexOffset: near ? 1000 : (sel ? 500 : 0) });
+        m.on("click", () => { if (!state.placing) select(q.id, false); });
+        pinLayer.addLayer(m);
+      });
     });
     if (homeMarker) { map.removeLayer(homeMarker); homeMarker = null; }
     if (hasPos(state.profile.home)) {
@@ -481,11 +499,11 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
     const q = state.quests.find((x) => x.id === state.selected);
     const o = origin();
-    if (q && hasPos(q) && o && !isDone(q)) {
+    if (q && hasLoc(q) && o && !isDone(q)) {
       const isWp = state.profile.waypoint === q.id;
-      const r = routeFor(q);
+      const r = routeFor(q), t = tgt(q);
       const road = r && r.coords;
-      const latlngs = road ? r.coords : [[o.lat, o.lng], [q.lat, q.lng]];
+      const latlngs = road ? r.coords : [[o.lat, o.lng], [t.lat, t.lng]];
       if (isWp) routeLine = L.polyline(latlngs, { color: "#ff5fa2", weight: 5, className: "route", interactive: false }).addTo(map);
       else if (road) routeLine = L.polyline(latlngs, { color: "#ff5fa2", weight: 3, opacity: 0.5, dashArray: "2 8", interactive: false }).addTo(map);
       if (!r) ensureRoute(q);
@@ -494,15 +512,22 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- geocoding (OpenStreetMap Nominatim) ----------
   let lastGeo = 0;
-  async function geocode(q) {
+  async function geocode(q, many) {
+    if (many) {
+      // store names: every match inside the area around the map view
+      const res = await geocodeRaw(q, map.getBounds().pad(1), 40, true);
+      if (res.length) return res;
+    }
+    return geocodeRaw(q, map.getBounds().pad(2), 5, false);
+  }
+  async function geocodeRaw(q, b, limit, bounded) {
     const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastGeo = Date.now();
-    const b = map.getBounds().pad(2);
-    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=" + encodeURIComponent(q) +
+    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=" + limit + (bounded ? "&bounded=1" : "") + "&addressdetails=0&q=" + encodeURIComponent(q) +
       "&viewbox=" + [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].map((n) => n.toFixed(4)).join(",");
     const r = await fetch(url, { headers: { "Accept-Language": navigator.language || "en" } });
     if (!r.ok) throw new Error("search failed");
-    return (await r.json()).map((x) => ({ lat: +x.lat, lng: +x.lon, address: x.display_name }));
+    return (await r.json()).map((x) => ({ lat: +x.lat, lng: +x.lon, address: x.display_name, kind: String(x.type || "").replace(/_/g, " ") }));
   }
   async function reverse(p) {
     try {
@@ -540,13 +565,13 @@ details.passed summary::-webkit-details-marker { display: none; }
   const MODES = { foot: { label: "Walk", server: "routed-foot", apple: "w" }, bike: { label: "Bike", server: "routed-bike" }, car: { label: "Drive", server: "routed-car", apple: "d" }, transit: { label: "Transit", apple: "r" } };
   const routeCache = {};
   const mode = () => (MODES[state.profile.travelMode] ? state.profile.travelMode : "foot");
-  function routeKey(q) { const o = state.routeOrigin || origin(); if (!o || !hasPos(q)) return null; return mode() + ":" + o.lat.toFixed(4) + "," + o.lng.toFixed(4) + ">" + q.lat.toFixed(5) + "," + q.lng.toFixed(5); }
+  function routeKey(q) { const o = state.routeOrigin || origin(); if (!o || !hasLoc(q)) return null; const t = tgt(q); return mode() + ":" + o.lat.toFixed(4) + "," + o.lng.toFixed(4) + ">" + t.lat.toFixed(5) + "," + t.lng.toFixed(5); }
   function routeFor(q) { const k = routeKey(q); if (!k) return null; if (mode() === "transit") return { transit: true }; return routeCache[k] || null; }
   async function ensureRoute(q) {
     const k = routeKey(q); if (!k || routeCache[k] || mode() === "transit") return;
     routeCache[k] = { pending: true };
-    const o = state.routeOrigin || origin();
-    const url = "https://routing.openstreetmap.de/" + MODES[mode()].server + "/route/v1/driving/" + o.lng + "," + o.lat + ";" + q.lng + "," + q.lat + "?overview=full&geometries=geojson";
+    const o = state.routeOrigin || origin(), t = tgt(q);
+    const url = "https://routing.openstreetmap.de/" + MODES[mode()].server + "/route/v1/driving/" + o.lng + "," + o.lat + ";" + t.lng + "," + t.lat + "?overview=full&geometries=geojson";
     try {
       const r = await fetch(url); const j = await r.json();
       if (j.code !== "Ok" || !j.routes || !j.routes[0]) throw new Error("no route");
@@ -558,9 +583,9 @@ details.passed summary::-webkit-details-marker { display: none; }
   const fmtDur = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60 ? (m % 60) + " min" : ""); };
   const fmtDist = (m) => m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(m < 10000 ? 1 : 0) + " km";
   function directionsUrl(q) {
-    const md = mode();
-    if (md === "bike") return "https://www.google.com/maps/dir/?api=1&destination=" + q.lat + "," + q.lng + "&travelmode=bicycling";
-    return "https://maps.apple.com/?daddr=" + q.lat + "," + q.lng + "&dirflg=" + MODES[md].apple;
+    const md = mode(), t = tgt(q);
+    if (md === "bike") return "https://www.google.com/maps/dir/?api=1&destination=" + t.lat + "," + t.lng + "&travelmode=bicycling";
+    return "https://maps.apple.com/?daddr=" + t.lat + "," + t.lng + "&dirflg=" + MODES[md].apple;
   }
 
   // ---------- render ----------
@@ -594,7 +619,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const dl = distLabel(q);
     let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
     card.appendChild(el("div", { class: "meta", text: meta }));
-    if (hasPos(q) && origin()) {
+    if (hasLoc(q) && origin()) {
       const modes = el("div", { class: "modes", role: "group", "aria-label": "Travel mode" });
       Object.keys(MODES).forEach((k) => modes.appendChild(el("button", { type: "button", "aria-pressed": String(mode() === k), text: MODES[k].label,
         onclick: () => { state.profile.travelMode = k; save(); renderMap(); renderCard(); } })));
@@ -605,7 +630,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       else if (r.transit) eta.textContent = "Live transit times aren't available in this app. Tap Directions to plan it in Apple Maps.";
       else eta.textContent = "Couldn't get a route right now. Try again later or tap Directions.";
       card.appendChild(eta);
-    } else if (hasPos(q)) {
+    } else if (hasLoc(q)) {
       card.appendChild(el("p", { class: "eta", style: "color:var(--muted)", text: "Set your home address (⚙️) or tap Track me to see travel times." }));
     }
     if (q.type === "goal") {
@@ -619,7 +644,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       else if (q.penalty) card.appendChild(el("p", { style: "color:var(--muted);font-size:12px", text: "Each missed session costs " + q.penalty + " XP on Monday." }));
     }
     if (q.note) card.appendChild(el("p", { style: "margin-top:6px", text: q.note }));
-    card.appendChild(el("div", { class: "addr", text: hasPos(q) ? (q.address ? shortAddr(q.address) : "Pinned on the map") : "No address yet. Tap Edit to add one." }));
+    const nLoc = locs(q).length, t = tgt(q);
+    card.appendChild(el("div", { class: "addr", text: !t ? "No address yet. Tap Edit to add one." : (nLoc > 1 ? (origin() ? "Closest of " + nLoc + " locations: " : nLoc + " locations · ") : "") + (shortAddr(t.address) || "Pinned on the map") }));
     const actions = el("div", { class: "card-actions" });
     if (state.confirmDelete) {
       actions.appendChild(el("span", { style: "font-size:12px", text: "Abandon this quest?" }));
@@ -627,7 +653,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
     } else {
       actions.appendChild(el("button", { type: "button", class: "link-btn strong", text: "Edit", onclick: () => openForm(q) }));
-      if (hasPos(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
+      if (hasLoc(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
       if (q.type !== "goal" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay", onclick: () => { q.done = false; save(); render(); } }));
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Abandon", onclick: () => { state.confirmDelete = true; renderCard(); } }));
@@ -649,7 +675,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   function row(q) {
     const done = isDone(q);
     let right = distLabel(q);
-    if (q.type === "goal") right = weekCount(q) + "/" + (q.perWeek || 1) + " wk" + (hasPos(q) && origin() ? " · " + distLabel(q) : "");
+    if (q.type === "goal") right = weekCount(q) + "/" + (q.perWeek || 1) + " wk" + (hasLoc(q) && origin() ? " · " + distLabel(q) : "");
     return el("button", { type: "button", class: "row" + (q.id === state.selected ? " sel" : "") + (done ? " done" : ""), onclick: () => select(q.id, true) }, [
       el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
       el("span", { class: "t", text: q.title }),
@@ -663,7 +689,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!hasPos(state.profile.home)) {
       list.appendChild(el("div", { class: "notice" }, [el("span", { text: "Set your home address so distances and routes work." }), el("button", { type: "button", class: "link-btn strong", text: "Set home", onclick: openSettings })]));
     }
-    const unplaced = state.quests.filter((q) => !hasPos(q)).length;
+    const unplaced = state.quests.filter((q) => !hasLoc(q)).length;
     if (unplaced) list.appendChild(el("div", { class: "notice warn" }, [el("span", { text: unplaced + (unplaced === 1 ? " quest has" : " quests have") + " no address yet. Select one and tap Edit." })]));
     if (!state.quests.length) {
       list.appendChild(el("div", { class: "empty" }, [el("strong", { text: "No quests yet" }), "Tap ADD QUEST to create your first mission. Make the gym a weekly goal so skipping it costs XP."]));
@@ -697,7 +723,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!q) { btn.disabled = true; btn.textContent = "Set waypoint"; return; }
     btn.disabled = false;
     if (isDone(q)) { btn.disabled = true; btn.textContent = q.type === "goal" ? "Done today" : "Passed"; return; }
-    if (state.profile.waypoint === q.id || !hasPos(q)) { btn.className = "btn go"; btn.textContent = q.type === "goal" ? "Check in" : "Complete"; return; }
+    if (state.profile.waypoint === q.id || !hasLoc(q)) { btn.className = "btn go"; btn.textContent = q.type === "goal" ? "Check in" : "Complete"; return; }
     btn.textContent = "Set waypoint";
   }
 
@@ -707,7 +733,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   function select(id, pan) {
     state.selected = id; state.confirmDelete = false; state.cardHidden = false; render();
     const q = state.quests.find((x) => x.id === id);
-    if (pan && q && hasPos(q)) map.panTo([q.lat, q.lng]);
+    if (pan && q && hasLoc(q)) { const t = tgt(q); map.panTo([t.lat, t.lng]); }
   }
   function abandon() {
     const id = state.selected; state.confirmDelete = false;
@@ -724,7 +750,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   function mainAction() {
     const q = state.quests.find((x) => x.id === state.selected);
     if (!q || isDone(q)) return;
-    if (hasPos(q) && state.profile.waypoint !== q.id) { state.profile.waypoint = q.id; save(); render(); fitRoute(q); return; }
+    if (hasLoc(q) && state.profile.waypoint !== q.id) { state.profile.waypoint = q.id; save(); render(); fitRoute(q); return; }
     const before = levelOf(state.profile.xp);
     state.profile.xp = (state.profile.xp || 0) + (q.xp || 0);
     if (state.profile.waypoint === q.id) state.profile.waypoint = null;
@@ -739,7 +765,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     showFx({ fail: false, big: "Mission passed!", sub, lvl: after > before ? "Level " + after + " unlocked" : "" });
     render();
   }
-  function fitRoute(q) { const o = origin(); const r = routeFor(q); if (r && r.coords) map.fitBounds(r.coords, { padding: [70, 70], maxZoom: 16 }); else if (o) map.fitBounds([[o.lat, o.lng], [q.lat, q.lng]], { padding: [70, 70], maxZoom: 16 }); else map.panTo([q.lat, q.lng]); }
+  function fitRoute(q) { const o = origin(), t = tgt(q); const r = routeFor(q); if (r && r.coords) map.fitBounds(r.coords, { padding: [70, 70], maxZoom: 16 }); else if (o) map.fitBounds([[o.lat, o.lng], [t.lat, t.lng]], { padding: [70, 70], maxZoom: 16 }); else map.panTo([t.lat, t.lng]); }
 
   let fxTimer = null;
   function showFx(o) {
@@ -770,11 +796,12 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!state.placing) { if (!state.cardHidden) { state.cardHidden = true; renderCard(); } return; }
     const pos = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
     const p = state.placing;
-    if (p.kind === "form") { draft.pos = { ...pos, address: "" }; $("q-picked").textContent = "Pin dropped. Looking up the address…"; }
+    let formLoc = null;
+    if (p.kind === "form") { formLoc = { ...pos, address: "" }; draft.locs.push(formLoc); renderPicked(); }
     if (p.kind === "home") { state.profile.home = { ...pos, address: "" }; save(); $("s-picked").textContent = "Home pinned. Looking up the address…"; }
     stopPlacing();
     const addr = await reverse(pos);
-    if (p.kind === "form" && draft.pos && draft.pos.lat === pos.lat) { draft.pos.address = addr; $("q-picked").textContent = "✓ " + (shortAddr(addr) || "Pinned on the map"); }
+    if (formLoc) { formLoc.address = addr; renderPicked(); }
     if (p.kind === "home" && state.profile.home && state.profile.home.lat === pos.lat) { state.profile.home.address = addr; save(); $("s-picked").textContent = "✓ Home: " + (shortAddr(addr) || "pinned on the map"); }
   });
   $("bannerCancel").addEventListener("click", (e) => { e.stopPropagation(); stopPlacing(); });
@@ -809,8 +836,8 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   function checkArrival() {
     const q = state.quests.find((x) => x.id === state.profile.waypoint);
-    if (!q || !hasPos(q) || isDone(q) || !state.me) return;
-    if (haversineKm(state.me, q) < 0.08 && arrivedFor !== q.id) {
+    if (!q || !hasLoc(q) || isDone(q) || !state.me) return;
+    if (locs(q).some((p) => haversineKm(state.me, p) < 0.08) && arrivedFor !== q.id) {
       arrivedFor = q.id; state.selected = q.id; state.cardHidden = false;
       stopTracking(true);
       showFx({ fail: false, big: "You've arrived", sub: q.title.toUpperCase() + "\nTAP " + (q.type === "goal" ? "CHECK IN" : "COMPLETE") + " WHEN DONE\nTRACKING OFF" });
@@ -859,7 +886,40 @@ details.passed summary::-webkit-details-marker { display: none; }
   $("btnMain").addEventListener("click", mainAction);
 
   // ---------- quest form ----------
-  const draft = { id: null, type: "goal", cat: "gym", xp: 100, perWeek: 3, penalty: 100, pos: null };
+  const draft = { id: null, type: "goal", cat: "gym", xp: 100, perWeek: 3, penalty: 100, locs: [] };
+  const near = (a, b) => haversineKm(a, b) < 0.04;
+  function addLoc(p) { if (!draft.locs.some((x) => near(x, p))) draft.locs.push({ lat: p.lat, lng: p.lng, address: p.address || "" }); renderPicked(); }
+  function renderPicked() {
+    const box = $("q-picked"); box.innerHTML = "";
+    if (draft.locs.length > 1) box.appendChild(el("p", { class: "hint", text: draft.locs.length + " locations on the map. Routes go to the closest one." }));
+    draft.locs.forEach((p, i) => box.appendChild(el("div", { class: "loc-row" }, [
+      el("span", { text: "✓ " + (shortAddr(p.address) || "Pinned on the map") }),
+      el("button", { type: "button", class: "link-btn danger", text: "Remove", onclick: () => { draft.locs.splice(i, 1); renderPicked(); } })
+    ])));
+  }
+  async function runQuestSearch() {
+    const q = $("q-addr").value.trim(); if (!q) return;
+    const box = $("q-results"); box.innerHTML = ""; $("q-err").textContent = "";
+    box.appendChild(el("p", { class: "hint", text: "Searching…" }));
+    try {
+      const raw = await geocode(q, true);
+      const res = [];
+      raw.forEach((r) => { if (!res.some((x) => near(x, r)) && !draft.locs.some((x) => near(x, r))) res.push(r); });
+      box.innerHTML = "";
+      if (!res.length) { box.appendChild(el("p", { class: "hint", text: raw.length ? "Those places are already added." : "No matches. Try adding the city, zoom the map out, or drop a pin instead." })); return; }
+      const checks = res.map((r) => {
+        const cb = el("input", { type: "checkbox" }); cb.checked = true;
+        const lab = el("label", { class: "res-item" }, [cb, el("span", {}, [shortAddr(r.address), r.kind ? el("small", { text: r.kind }) : null])]);
+        box.appendChild(lab);
+        return { cb, r };
+      });
+      const addBtn = el("button", { type: "button", class: "btn sm primary", text: "" });
+      const refresh = () => { const n = checks.filter((c) => c.cb.checked).length; addBtn.textContent = n ? "Add " + n + (n === 1 ? " location" : " locations") : "Nothing selected"; addBtn.disabled = !n; };
+      checks.forEach((c) => c.cb.addEventListener("change", refresh)); refresh();
+      addBtn.addEventListener("click", () => { checks.filter((c) => c.cb.checked).forEach((c) => addLoc(c.r)); box.innerHTML = ""; $("q-addr").value = ""; });
+      box.appendChild(el("div", { class: "pos-row" }, [addBtn, el("button", { type: "button", class: "link-btn", text: "Cancel", onclick: () => { box.innerHTML = ""; } })]));
+    } catch (e) { box.innerHTML = ""; $("q-err").textContent = "Address search is unavailable right now. Drop a pin on the map instead."; }
+  }
   function seg(boxId, options, key) {
     const box = $(boxId); box.innerHTML = "";
     options.forEach((o) => {
@@ -884,24 +944,25 @@ details.passed summary::-webkit-details-marker { display: none; }
   function openForm(q) {
     $("q-err").textContent = ""; $("q-results").innerHTML = ""; $("q-addr").value = "";
     if (q) {
-      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, pos: hasPos(q) ? { lat: q.lat, lng: q.lng, address: q.address || "" } : null });
+      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, locs: locs(q).map((p) => ({ ...p })) });
       $("q-title").value = q.title; $("q-note").value = q.note || "";
       $("formTitle").textContent = "Edit quest"; $("q-save").textContent = "Save";
     } else {
-      Object.assign(draft, { id: null, type: "errand", cat: "errand", xp: 100, perWeek: 3, penalty: 100, pos: null });
+      Object.assign(draft, { id: null, type: "errand", cat: "errand", xp: 100, perWeek: 3, penalty: 100, locs: [] });
       $("q-title").value = ""; $("q-note").value = "";
       $("formTitle").textContent = "New quest"; $("q-save").textContent = "Start quest";
     }
-    $("q-picked").textContent = draft.pos ? "✓ " + (shortAddr(draft.pos.address) || "Pinned on the map") : "";
+    renderPicked();
     buildSegs(); $("modal").hidden = false;
     if (!q) setTimeout(() => { try { $("q-title").focus(); } catch (e) {} }, 50);
   }
-  wireSearch("q-addr", "q-search", "q-results", (r) => { draft.pos = r; $("q-picked").textContent = "✓ " + shortAddr(r.address); $("q-err").textContent = ""; }, "q-err");
+  $("q-search").addEventListener("click", runQuestSearch);
+  $("q-addr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runQuestSearch(); } });
   $("q-pin").addEventListener("click", () => startPlacing({ kind: "form" }));
   $("q-here").addEventListener("click", async () => {
     $("q-picked").textContent = "Locating…";
-    try { const p = await getLocation(); draft.pos = { ...p, address: "" }; $("q-picked").textContent = "✓ Your current location"; reverse(p).then((a) => { if (draft.pos && draft.pos.lat === p.lat) { draft.pos.address = a; $("q-picked").textContent = "✓ " + (shortAddr(a) || "Your current location"); } }); }
-    catch (e) { $("q-picked").textContent = ""; $("q-err").textContent = "Location is off for this site. Search an address or drop a pin instead."; }
+    try { const p = await getLocation(); const loc = { ...p, address: "" }; draft.locs.push(loc); renderPicked(); reverse(p).then((a) => { loc.address = a; renderPicked(); }); }
+    catch (e) { renderPicked(); $("q-err").textContent = "Location is off for this site. Search an address or drop a pin instead."; }
   });
   $("btnAdd").addEventListener("click", () => openForm(null));
   $("q-cancel").addEventListener("click", () => { $("modal").hidden = true; });
@@ -911,14 +972,14 @@ details.passed summary::-webkit-details-marker { display: none; }
     const title = $("q-title").value.trim();
     if (!title) { $("q-err").textContent = "Give the quest a name first."; $("q-title").focus(); return; }
     const fields = { title, type: draft.type, cat: draft.cat, note: $("q-note").value.trim(), xp: draft.xp };
-    if (draft.pos) Object.assign(fields, { lat: draft.pos.lat, lng: draft.pos.lng, address: draft.pos.address || "" });
+    fields.locations = draft.locs.map((p) => ({ lat: p.lat, lng: p.lng, address: p.address || "" }));
     if (draft.type === "goal") Object.assign(fields, { perWeek: draft.perWeek, penalty: draft.penalty });
     let q;
     if (draft.id) {
       q = state.quests.find((x) => x.id === draft.id);
       const wasGoal = q.type === "goal";
       Object.assign(q, fields);
-      if (!draft.pos) { delete q.lat; delete q.lng; delete q.address; }
+      delete q.lat; delete q.lng; delete q.address;
       if (q.type === "goal" && !wasGoal) { q.log = []; q.created = Date.now(); delete q.settledThrough; }
       if (q.type !== "goal" && q.done === undefined) q.done = false;
     } else {
@@ -928,7 +989,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     }
     save(); $("modal").hidden = true;
     state.selected = q.id; state.tab = "all"; renderTabs(); render();
-    if (hasPos(q)) map.panTo([q.lat, q.lng]);
+    if (locs(q).length > 1) map.fitBounds(locs(q).map((p) => [p.lat, p.lng]), { padding: [50, 50], maxZoom: 16 });
+    else if (hasLoc(q)) { const t = tgt(q); map.panTo([t.lat, t.lng]); }
   });
 
   // ---------- settings ----------
