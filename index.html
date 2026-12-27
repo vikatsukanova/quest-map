@@ -139,11 +139,12 @@ a.link-btn { color: var(--cyan); }
 .sheet { transition: border-radius .2s ease; }
 .card-x { margin-left: auto; align-self: flex-start; background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 2px 4px 8px; }
 .card-x:hover { color: var(--text); }
-.tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); flex: none;
+.tabs { display: flex; justify-content: space-between; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); flex: none;
   padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
-.tab { flex: 1; background: none; border: 0; padding: 12px 0 10px; color: var(--muted); display: grid; place-items: center; position: relative; }
+.tab { flex: 1 0 42px; background: none; border: 0; padding: 12px 0 10px; color: var(--muted); display: grid; place-items: center; position: relative; }
 .tab svg { width: 24px; height: 24px; }
 .tab[aria-selected="true"] { color: #fff; }
+.tab[style*="--tc"][aria-selected="true"] { color: var(--tc); }
 .tab[aria-selected="true"] svg { filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
 .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 3px; background: #fff; }
 
@@ -202,6 +203,18 @@ details.passed summary::-webkit-details-marker { display: none; }
 .results button:hover { border-color: var(--cyan); }
 .pos-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .picked { font-size: 13px; color: var(--cyan); overflow-wrap: anywhere; display: grid; gap: 4px; }
+.cat-list { display: grid; gap: 2px; }
+.cat-row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.cat-row svg, .icon-pick svg { width: 20px; height: 20px; }
+.cat-row .n { flex: 1; font-family: var(--display); font-weight: 600; font-size: 17px; text-transform: uppercase; letter-spacing: .03em; }
+.cat-row small { color: var(--muted); font-size: 12px; }
+.cat-edit { display: grid; gap: 10px; padding: 12px; background: #161a26; border: 1px solid var(--line); }
+.swatches, .icons { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; background: var(--c); }
+.swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #0e1119 inset; }
+.icon-pick { width: 38px; height: 38px; display: grid; place-items: center; background: #0e1119; border: 1px solid var(--line); color: var(--muted); }
+.icon-pick[aria-pressed="true"] { color: var(--c); border-color: var(--c); }
+.cat-edit select { background: #0e1119; color: var(--text); border: 1px solid var(--line); padding: 8px; font: inherit; }
 .loc-row { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
 .loc-row span { min-width: 0; overflow-wrap: anywhere; }
 .res-item { display: flex; gap: 10px; align-items: flex-start; background: #161a26; border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; line-height: 1.35; cursor: pointer; }
@@ -299,6 +312,9 @@ details.passed summary::-webkit-details-marker { display: none; }
       <div class="pos-row"><button type="button" class="link-btn strong" id="s-pin">Drop pin on map</button><button type="button" class="link-btn strong" id="s-here">Use my location</button></div>
       <p class="hint">Distances and routes start from home, or from your live location while Track me is on.</p>
     </div>
+    <h4>Categories</h4>
+    <div id="s-cats" class="cat-list"></div>
+    <div id="s-catEdit" class="cat-edit" hidden></div>
     <h4>Backup</h4>
     <p class="hint">Your quests live in this browser only. Copy the backup code somewhere safe, or paste it on another device to move your progress.</p>
     <div class="pos-row"><button type="button" class="btn sm" id="s-copy">Copy backup code</button><span id="s-copied"></span></div>
@@ -334,24 +350,43 @@ details.passed summary::-webkit-details-marker { display: none; }
     cafe: '<path d="M4 9h12.5v4.5a5 5 0 0 1-5 5h-2.5a5 5 0 0 1-5-5z"/><path d="M16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5"/><path d="M3 21h15"/>',
     clothes: '<path d="M10 5.5a2 2 0 1 1 3.1 1.7c-.7.5-1.1.9-1.1 1.8v.5L3 16.5h18L12 9.5"/>',
     money: '<path d="M9 3.5h6l-1.6 3h-2.8z"/><path d="M10.6 6.5C6.5 8.5 4 12 4 15.5 4 18.5 6.5 20.5 12 20.5s8-2 8-5c0-3.5-2.5-7-6.6-9"/><path d="M14 11.5c-.4-.7-1.1-1-2-1-1.2 0-2 .6-2 1.5s.8 1.2 2 1.5 2 .6 2 1.5-.8 1.5-2 1.5c-.9 0-1.6-.3-2-1M12 9.5v1M12 16.5v1"/>',
-    fun: '<path d="M9 18V5.5l11-2v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'
+    fun: '<path d="M9 18V5.5l11-2v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    food: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 7.5V13H17"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    book: '<path d="M4 5.5A2 2 0 0 1 6 3.5h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20.5a2 2 0 0 1 2-2h13v2"/>',
+    work: '<rect x="3.5" y="7.5" width="17" height="12" rx="1.5"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>',
+    leaf: '<path d="M5 19c0-8 5-13.5 15-14-1 10-6 15-13.5 15"/><path d="M5 19c3-4 6-6.5 9-8"/>',
+    pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    plane: '<path d="M10.5 13.5 3.5 11l1.5-1.5 7 1 4.5-4.5a1.8 1.8 0 0 1 2.5 2.5L14.5 13l1 7-1.5 1.5-2.5-7"/>',
+    paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 12c-3 0-5.5 3.5-5.5 5.8 0 1.6 1.3 2.2 2.6 2.2 1.2 0 1.9-.6 2.9-.6s1.7.6 2.9.6c1.3 0 2.6-.6 2.6-2.2 0-2.3-2.5-5.8-5.5-5.8z"/>',
+    party: '<path d="M4 20.5 8.5 7.5l8 8z"/><path d="M13 4.5l.5-1.5M17.5 8.5l2-.5M15.5 5.5 18 3M19 12l1.5 1"/>'
   };
-  const svgIcon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[k] + '</svg>';
-  const CATS = {
-    gym: { label: "Gym", color: "#ff5fa2" },
-    errand: { label: "Errand", color: "#5ec8ff" },
-    cafe: { label: "Café", color: "#9be38b" },
-    clothes: { label: "Clothes", color: "#c79bff" },
-    money: { label: "Money", color: "#f4c64f" },
-    fun: { label: "Fun", color: "#ffb547" }
-  };
+  const CAT_ICONS = ["gym", "money", "errand", "cafe", "clothes", "fun", "food", "heart", "book", "work", "leaf", "pin", "plane", "paw", "party"];
+  const CAT_COLORS = ["#ff5fa2", "#f4c64f", "#5ec8ff", "#9be38b", "#c79bff", "#ffb547", "#3ee0d0", "#ff7a5c", "#8fa8ff", "#e6e8f0"];
+  const svgIcon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || ICONS.pin) + '</svg>';
+  // categories live in profile.cats so they can be added, renamed and removed
+  const DEFAULT_CATS = [
+    { id: "gym", label: "Gym", color: "#ff5fa2", icon: "gym" },
+    { id: "money", label: "Money", color: "#f4c64f", icon: "money" },
+    { id: "errand", label: "Errand", color: "#5ec8ff", icon: "errand" },
+    { id: "cafe", label: "Café", color: "#9be38b", icon: "cafe" },
+    { id: "clothes", label: "Clothes", color: "#c79bff", icon: "clothes" },
+    { id: "fun", label: "Fun", color: "#ffb547", icon: "fun" }
+  ];
+  let CATS = {};
+  function syncCats() {
+    if (!Array.isArray(state.profile.cats) || !state.profile.cats.length) state.profile.cats = DEFAULT_CATS.map((c) => ({ ...c }));
+    CATS = {}; state.profile.cats.forEach((c) => { CATS[c.id] = c; });
+    if (state.tab !== "fav" && state.tab !== "all" && !CATS[state.tab]) state.tab = "fav";
+  }
+  const catIds = () => state.profile.cats.map((c) => c.id);
   const TYPES = { goal: "Weekly Goals", errand: "Errands", side: "Side Quests" };
   const TYPE_SINGULAR = { goal: "Weekly goal", errand: "Errand", side: "Side quest" };
   const XP_OPTIONS = [50, 100, 150, 250];
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1759";
+  const APP_VERSION = "2026.12.27-1847";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -379,7 +414,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const daysLeftInWeek = () => 7 - ((new Date().getDay() + 6) % 7); // including today
   const initials = (t) => { const w = String(t || "?").trim().split(/\s+/).filter((s) => !/^(the|a|an|to|of)$/i.test(s)); const src = w.length ? w : [String(t || "?")]; return ((src[0] || "?")[0] + (src[1] ? src[1][0] : (src[0][1] || ""))).toUpperCase(); };
   const levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, xp || 0) / 100)) + 1;
-  const catOf = (q) => CATS[q.cat] || CATS.fun;
+  const catOf = (q) => CATS[q.cat] || { id: "", label: "Other", color: "#9ba2b8", icon: "pin" };
   const hasPos = (p) => p && typeof p.lat === "number" && typeof p.lng === "number";
   // a quest can have several store locations; routes go to the closest one
   const locs = (q) => Array.isArray(q.locations) && q.locations.length ? q.locations : (hasPos(q) ? [{ lat: q.lat, lng: q.lng, address: q.address || "" }] : []);
@@ -713,12 +748,12 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   function renderTabs() {
     const tabs = $("tabs"); tabs.innerHTML = "";
-    ["fav", "gym", "money", "errand", "cafe", "clothes", "fun", "all"].forEach((k) => {
+    ["fav", ...catIds(), "all"].forEach((k) => {
       const name = k === "all" ? "All quests" : k === "fav" ? "Faves" : CATS[k].label;
       tabs.appendChild(el("button", {
         type: "button", role: "tab", class: "tab", "aria-selected": String(state.tab === k),
         "aria-label": name, title: name,
-        html: svgIcon(k), onclick: () => { state.tab = k; renderTabs(); renderList(); }
+        html: svgIcon(CATS[k] ? CATS[k].icon : k), style: CATS[k] ? "--tc:" + CATS[k].color : "", onclick: () => { state.tab = k; renderTabs(); renderList(); }
       }));
     });
   }
@@ -1034,7 +1069,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     seg("q-type", [{ value: "goal", label: "Weekly goal" }, { value: "errand", label: "Errand" }, { value: "side", label: "Side quest" }], "type");
     seg("q-freq", [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: n === 7 ? "Daily" : n + "×" })), "perWeek");
     seg("q-pen", PEN_OPTIONS.map((v) => ({ value: v, label: v ? "−" + v : "None" })), "penalty");
-    seg("q-cat", Object.keys(CATS).map((k) => ({ value: k, label: CATS[k].label, icon: k })), "cat");
+    seg("q-cat", catIds().map((k) => ({ value: k, label: CATS[k].label, icon: CATS[k].icon })), "cat");
     seg("q-xp", XP_OPTIONS.map((v) => ({ value: v, label: "+" + v })), "xp");
     $("goalFields").hidden = draft.type !== "goal";
     $("xpLabel").textContent = draft.type === "goal" ? "XP per session" : "XP reward";
@@ -1043,13 +1078,14 @@ details.passed summary::-webkit-details-marker { display: none; }
       : "No penalty. Missed sessions only break your weekly streak.";
   }
   function openForm(q, toLocations) {
+    syncCats();
     $("q-err").textContent = ""; $("q-results").innerHTML = ""; $("q-addr").value = "";
     if (q) {
       Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, locs: locs(q).map((p) => ({ ...p })) });
       $("q-title").value = q.title; $("q-note").value = q.note || "";
       $("formTitle").textContent = "Edit quest"; $("q-save").textContent = "Save";
     } else {
-      Object.assign(draft, { id: null, type: "errand", cat: "errand", xp: 100, perWeek: 3, penalty: 100, locs: [] });
+      Object.assign(draft, { id: null, type: "errand", cat: CATS.errand ? "errand" : catIds()[0], xp: 100, perWeek: 3, penalty: 100, locs: [] });
       $("q-title").value = ""; $("q-note").value = "";
       $("formTitle").textContent = "New quest"; $("q-save").textContent = "Start quest";
     }
@@ -1096,7 +1132,77 @@ details.passed summary::-webkit-details-marker { display: none; }
   });
 
   // ---------- settings ----------
+  // ---------- categories editor ----------
+  function renderCats() {
+    const box = $("s-cats"); box.innerHTML = "";
+    state.profile.cats.forEach((c) => {
+      const n = state.quests.filter((q) => q.cat === c.id).length;
+      box.appendChild(el("div", { class: "cat-row" }, [
+        el("span", { style: "color:" + c.color, html: svgIcon(c.icon) }),
+        el("span", { class: "n", text: c.label }),
+        el("small", { text: n + (n === 1 ? " quest" : " quests") }),
+        el("button", { type: "button", class: "link-btn strong", text: "Edit", onclick: () => editCat(c) })
+      ]));
+    });
+    box.appendChild(el("div", { class: "pos-row" }, [el("button", { type: "button", class: "btn sm", text: "+ Add category", onclick: () => editCat(null) })]));
+  }
+  function editCat(c) {
+    const ed = $("s-catEdit"); ed.hidden = false; ed.innerHTML = "";
+    const used = state.profile.cats.map((x) => x.color);
+    const d = c ? { ...c } : { label: "", color: CAT_COLORS.find((x) => !used.includes(x)) || CAT_COLORS[0], icon: "pin" };
+    const name = el("input", { placeholder: "Category name, e.g. Food", maxlength: "18", value: d.label });
+    const sw = el("div", { class: "swatches", role: "group", "aria-label": "Colour" });
+    const ic = el("div", { class: "icons", role: "group", "aria-label": "Icon" });
+    const draw = () => {
+      sw.innerHTML = ""; ic.innerHTML = "";
+      CAT_COLORS.forEach((col) => sw.appendChild(el("button", { type: "button", class: "swatch", style: "--c:" + col, "aria-label": "Colour " + col, "aria-pressed": String(d.color === col), onclick: () => { d.color = col; draw(); } })));
+      CAT_ICONS.forEach((k) => ic.appendChild(el("button", { type: "button", class: "icon-pick", style: "--c:" + d.color, "aria-label": "Icon " + k, "aria-pressed": String(d.icon === k), html: svgIcon(k), onclick: () => { d.icon = k; draw(); } })));
+    };
+    draw();
+    const err = el("p", { class: "err" });
+    ed.appendChild(el("strong", { text: c ? "Edit category" : "New category" }));
+    ed.appendChild(name); ed.appendChild(sw); ed.appendChild(ic);
+    const done = () => { ed.hidden = true; ed.innerHTML = ""; syncCats(); save(); renderCats(); renderTabs(); render(); };
+    const row = el("div", { class: "pos-row" });
+    row.appendChild(el("button", { type: "button", class: "btn sm primary", text: c ? "Save" : "Add", onclick: () => {
+      const label = name.value.trim();
+      if (!label) { err.textContent = "Give it a name."; name.focus(); return; }
+      if (state.profile.cats.some((x) => x !== c && x.label.toLowerCase() === label.toLowerCase())) { err.textContent = "You already have a category called that."; return; }
+      if (c) Object.assign(c, { label, color: d.color, icon: d.icon });
+      else state.profile.cats.push({ id: "c" + Date.now().toString(36), label, color: d.color, icon: d.icon });
+      done();
+    } }));
+    row.appendChild(el("button", { type: "button", class: "link-btn", text: "Cancel", onclick: () => { ed.hidden = true; ed.innerHTML = ""; } }));
+    ed.appendChild(row);
+    if (c) {
+      const others = state.profile.cats.filter((x) => x !== c);
+      const n = state.quests.filter((q) => q.cat === c.id).length;
+      const del = el("div", { class: "pos-row" });
+      if (!others.length) del.appendChild(el("span", { class: "hint", text: "You need at least one category." }));
+      else {
+        let sel = null;
+        if (n) {
+          sel = el("select", { "aria-label": "Move its quests to" });
+          others.forEach((x) => sel.appendChild(el("option", { value: x.id, text: x.label })));
+          del.appendChild(el("span", { class: "hint", text: "Move its " + n + (n === 1 ? " quest" : " quests") + " to" }));
+          del.appendChild(sel);
+        }
+        let armed = false;
+        const b = el("button", { type: "button", class: "link-btn danger", text: "Delete category", onclick: () => {
+          if (!armed) { armed = true; b.textContent = "Tap again to delete"; return; }
+          if (sel) state.quests.forEach((q) => { if (q.cat === c.id) q.cat = sel.value; });
+          state.profile.cats = others; done();
+        } });
+        del.appendChild(b);
+      }
+      ed.appendChild(del);
+    }
+    ed.appendChild(err);
+    name.focus();
+  }
+
   function openSettings() {
+    renderCats(); $("s-catEdit").hidden = true;
     const h = state.profile.home;
     $("s-picked").textContent = hasPos(h) ? "✓ Home: " + (shortAddr(h.address) || "pinned on the map") : "";
     $("s-results").innerHTML = ""; $("s-err").textContent = ""; $("s-copied").textContent = ""; $("s-restoreMsg").textContent = ""; $("s-import").value = "";
@@ -1125,7 +1231,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     try { data = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { $("s-err").textContent = "That code isn't a valid backup. Copy the whole code and try again."; return; }
     if (!data || !Array.isArray(data.quests)) { $("s-err").textContent = "That code isn't a valid backup."; return; }
     if (!restoreArmed) { restoreArmed = true; $("s-restore").textContent = "Replace my data"; $("s-restoreMsg").textContent = "This replaces everything on this device. Tap again to confirm."; return; }
-    state.quests = data.quests; state.profile = { xp: 0, home: null, waypoint: null, ...(data.profile || {}) };
+    state.quests = data.quests; state.profile = { xp: 0, home: null, waypoint: null, ...(data.profile || {}) }; syncCats(); renderTabs();
     save(); restoreArmed = false; $("s-restore").textContent = "Restore"; $("s-restoreMsg").textContent = "Restored " + data.quests.length + " quests."; $("s-import").value = "";
     state.selected = state.quests[0] ? state.quests[0].id : null; render(); fitAll();
   });
@@ -1202,6 +1308,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- boot ----------
   load();
+  syncCats();
   migrateMoney();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
