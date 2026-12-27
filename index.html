@@ -344,7 +344,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1603";
+  const APP_VERSION = "2026.12.27-1615";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -533,13 +533,20 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- geocoding (OpenStreetMap Nominatim) ----------
   let lastGeo = 0;
+  // ~60 km box around home (or the map centre) so searches never jump to another city or country
+  function regionBounds() {
+    const c = hasPos(state.profile.home) ? state.profile.home : map.getCenter();
+    return L.latLngBounds([c.lat - 0.55, c.lng - 0.8], [c.lat + 0.55, c.lng + 0.8]);
+  }
   async function geocode(q, many) {
     if (many) {
-      // store names: every match inside the area around the map view
+      // store names: every match around the map view first, then the wider region, never worldwide
       const res = await geocodeRaw(q, map.getBounds().pad(1), 40, true);
       if (res.length) return res;
+      return geocodeRaw(q, regionBounds(), 40, true);
     }
-    return geocodeRaw(q, map.getBounds().pad(2), 5, false);
+    const res = await geocodeRaw(q, regionBounds(), 5, true);
+    return res.length ? res : geocodeRaw(q, map.getBounds().pad(2), 5, false);
   }
   async function geocodeRaw(q, b, limit, bounded) {
     const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -947,10 +954,12 @@ details.passed summary::-webkit-details-marker { display: none; }
       const res = [];
       raw.forEach((r) => { if (!res.some((x) => near(x, r)) && !draft.locs.some((x) => near(x, r))) res.push(r); });
       box.innerHTML = "";
-      if (!res.length) { box.appendChild(el("p", { class: "hint", text: raw.length ? "Those places are already added." : "No matches. Try adding the city, zoom the map out, or drop a pin instead." })); return; }
+      if (!res.length) { box.appendChild(el("p", { class: "hint", text: raw.length ? "Those places are already added." : "No matches near you. The store may be listed under another name (e.g. its French name), or not be on OpenStreetMap yet. Drop a pin on the map for it instead." })); return; }
+      const ref = origin() || map.getCenter();
       const checks = res.map((r) => {
-        const cb = el("input", { type: "checkbox" }); cb.checked = true;
-        const lab = el("label", { class: "res-item" }, [cb, el("span", {}, [r.name ? locLabel({ title: "" }, r) : shortAddr(r.address), el("small", { text: [r.kind, r.name ? shortAddr(r.address) : ""].filter(Boolean).join(" · ") })])]);
+        const d = haversineKm(ref, r), far = d > 40;
+        const cb = el("input", { type: "checkbox" }); cb.checked = !far;
+        const lab = el("label", { class: "res-item" }, [cb, el("span", {}, [r.name ? locLabel({ title: "" }, r) : shortAddr(r.address), el("small", { text: [kmLabel(d) + (far ? " away · far from you" : " away"), r.kind, r.name ? shortAddr(r.address) : ""].filter(Boolean).join(" · ") })])]);
         box.appendChild(lab);
         return { cb, r };
       });
