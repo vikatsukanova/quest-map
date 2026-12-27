@@ -106,6 +106,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .dots { display: flex; gap: 5px; align-items: center; margin: 6px 0; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .dots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--gold); display: inline-block; }
 .dots i.on { background: var(--gold); }
+.modes { display: flex; gap: 4px; margin: 8px 0 4px; flex-wrap: wrap; }
+.modes button { background: #161a26; border: 1px solid var(--line); padding: 4px 8px; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.modes button[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: #1a0c14; }
+.eta { font-size: 13px; margin: 2px 0 0; }
+.eta b { font-family: var(--display); font-size: 22px; font-weight: 800; font-style: italic; color: var(--text); margin-right: 4px; }
 .card-actions { display: flex; gap: 12px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
 .link-btn { background: none; border: 0; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .link-btn.strong { color: var(--text); }
@@ -328,7 +333,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1411";
+  const APP_VERSION = "2026.12.27-1437";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -462,7 +467,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       if (!hasPos(q)) return;
       const sel = q.id === state.selected;
       const html = '<div class="pin' + (sel ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + '">' + esc(initials(q.title)) +
-        (sel ? '<span class="pin-dist">' + esc(distLabel(q)) + "</span>" : "") + "</div>";
+        (sel ? '<span class="pin-dist">' + esc((routeFor(q) && routeFor(q).dur) ? fmtDur(routeFor(q).dur) : distLabel(q)) + "</span>" : "") + "</div>";
       const m = L.marker([q.lat, q.lng], { icon: L.divIcon({ className: "pin-wrap", html, iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: true, title: q.title, zIndexOffset: sel ? 1000 : 0 });
       m.on("click", () => { if (!state.placing) select(q.id, false); });
       pinLayer.addLayer(m);
@@ -473,10 +478,16 @@ details.passed summary::-webkit-details-marker { display: none; }
         html: '<svg viewBox="0 0 28 28"><path d="M14 3 25 13v12h-7v-7h-8v7H3V13z" fill="#3ee0d0" stroke="#0e1119" stroke-width="2" stroke-linejoin="round"/></svg>' }) }).addTo(map);
     }
     if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-    const q = state.quests.find((x) => x.id === state.profile.waypoint);
+    const q = state.quests.find((x) => x.id === state.selected);
     const o = origin();
     if (q && hasPos(q) && o && !isDone(q)) {
-      routeLine = L.polyline([[o.lat, o.lng], [q.lat, q.lng]], { color: "#ff5fa2", weight: 4, className: "route", interactive: false }).addTo(map);
+      const isWp = state.profile.waypoint === q.id;
+      const r = routeFor(q);
+      const road = r && r.coords;
+      const latlngs = road ? r.coords : [[o.lat, o.lng], [q.lat, q.lng]];
+      if (isWp) routeLine = L.polyline(latlngs, { color: "#ff5fa2", weight: 5, className: "route", interactive: false }).addTo(map);
+      else if (road) routeLine = L.polyline(latlngs, { color: "#ff5fa2", weight: 3, opacity: 0.5, dashArray: "2 8", interactive: false }).addTo(map);
+      if (!r) ensureRoute(q);
     }
   }
 
@@ -524,6 +535,33 @@ details.passed summary::-webkit-details-marker { display: none; }
     });
   }
 
+  // ---------- road routing (OpenStreetMap / OSRM via routing.openstreetmap.de) ----------
+  const MODES = { foot: { label: "Walk", server: "routed-foot", apple: "w" }, bike: { label: "Bike", server: "routed-bike" }, car: { label: "Drive", server: "routed-car", apple: "d" }, transit: { label: "Transit", apple: "r" } };
+  const routeCache = {};
+  const mode = () => (MODES[state.profile.travelMode] ? state.profile.travelMode : "foot");
+  function routeKey(q) { const o = origin(); if (!o || !hasPos(q)) return null; return mode() + ":" + o.lat.toFixed(4) + "," + o.lng.toFixed(4) + ">" + q.lat.toFixed(5) + "," + q.lng.toFixed(5); }
+  function routeFor(q) { const k = routeKey(q); if (!k) return null; if (mode() === "transit") return { transit: true }; return routeCache[k] || null; }
+  async function ensureRoute(q) {
+    const k = routeKey(q); if (!k || routeCache[k] || mode() === "transit") return;
+    routeCache[k] = { pending: true };
+    const o = origin();
+    const url = "https://routing.openstreetmap.de/" + MODES[mode()].server + "/route/v1/driving/" + o.lng + "," + o.lat + ";" + q.lng + "," + q.lat + "?overview=full&geometries=geojson";
+    try {
+      const r = await fetch(url); const j = await r.json();
+      if (j.code !== "Ok" || !j.routes || !j.routes[0]) throw new Error("no route");
+      const rt = j.routes[0];
+      routeCache[k] = { coords: rt.geometry.coordinates.map((c) => [c[1], c[0]]), dur: rt.duration, dist: rt.distance };
+    } catch (e) { routeCache[k] = { error: true }; }
+    if (routeKey(q) === k) { renderMap(); renderCard(); }
+  }
+  const fmtDur = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60 ? (m % 60) + " min" : ""); };
+  const fmtDist = (m) => m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(m < 10000 ? 1 : 0) + " km";
+  function directionsUrl(q) {
+    const md = mode();
+    if (md === "bike") return "https://www.google.com/maps/dir/?api=1&destination=" + q.lat + "," + q.lng + "&travelmode=bicycling";
+    return "https://maps.apple.com/?daddr=" + q.lat + "," + q.lng + "&dirflg=" + MODES[md].apple;
+  }
+
   // ---------- render ----------
   function renderHud() {
     const xp = state.profile.xp || 0, lvl = levelOf(xp);
@@ -555,6 +593,20 @@ details.passed summary::-webkit-details-marker { display: none; }
     const dl = distLabel(q);
     let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
     card.appendChild(el("div", { class: "meta", text: meta }));
+    if (hasPos(q) && origin()) {
+      const modes = el("div", { class: "modes", role: "group", "aria-label": "Travel mode" });
+      Object.keys(MODES).forEach((k) => modes.appendChild(el("button", { type: "button", "aria-pressed": String(mode() === k), text: MODES[k].label,
+        onclick: () => { state.profile.travelMode = k; save(); renderMap(); renderCard(); } })));
+      card.appendChild(modes);
+      const r = routeFor(q); const eta = el("p", { class: "eta" });
+      if (!r || r.pending) eta.textContent = "Finding the route…";
+      else if (r.coords) { eta.appendChild(el("b", { text: fmtDur(r.dur) })); eta.appendChild(document.createTextNode(fmtDist(r.dist) + " by " + (mode() === "foot" ? "foot" : mode() === "bike" ? "bike" : "car"))); }
+      else if (r.transit) eta.textContent = "Live transit times aren't available in this app. Tap Directions to plan it in Apple Maps.";
+      else eta.textContent = "Couldn't get a route right now. Try again later or tap Directions.";
+      card.appendChild(eta);
+    } else if (hasPos(q)) {
+      card.appendChild(el("p", { class: "eta", style: "color:var(--muted)", text: "Set your home address (⚙️) or tap Locate me to see travel times." }));
+    }
     if (q.type === "goal") {
       const n = weekCount(q), need = q.perWeek || 1;
       const dots = el("div", { class: "dots" });
@@ -574,7 +626,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
     } else {
       actions.appendChild(el("button", { type: "button", class: "link-btn strong", text: "Edit", onclick: () => openForm(q) }));
-      if (hasPos(q)) actions.appendChild(el("a", { class: "link-btn", href: "https://maps.apple.com/?daddr=" + q.lat + "," + q.lng + "&dirflg=w", target: "_blank", rel: "noopener", text: "Directions" }));
+      if (hasPos(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
       if (q.type !== "goal" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay", onclick: () => { q.done = false; save(); render(); } }));
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Abandon", onclick: () => { state.confirmDelete = true; renderCard(); } }));
@@ -686,7 +738,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     showFx({ fail: false, big: "Mission passed!", sub, lvl: after > before ? "Level " + after + " unlocked" : "" });
     render();
   }
-  function fitRoute(q) { const o = origin(); if (o) map.fitBounds([[o.lat, o.lng], [q.lat, q.lng]], { padding: [70, 70], maxZoom: 16 }); else map.panTo([q.lat, q.lng]); }
+  function fitRoute(q) { const o = origin(); const r = routeFor(q); if (r && r.coords) map.fitBounds(r.coords, { padding: [70, 70], maxZoom: 16 }); else if (o) map.fitBounds([[o.lat, o.lng], [q.lat, q.lng]], { padding: [70, 70], maxZoom: 16 }); else map.panTo([q.lat, q.lng]); }
 
   let fxTimer = null;
   function showFx(o) {
