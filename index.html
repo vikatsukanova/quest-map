@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1119">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quest Map">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Quest Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen game UI. Night city map on top, frosted quest log below, two big action buttons pinned at the bottom. Single dark look by choice. */
+:root {
+  --ink: #0e1119;
+  --panel: rgba(36, 40, 54, 0.94);
+  --panel-solid: #242836;
+  --line: #3a4058;
+  --text: #eef0f6;
+  --muted: #9ba2b8;
+  --pink: #ff5fa2;
+  --pink-deep: #e2478a;
+  --cyan: #3ee0d0;
+  --gold: #f4c64f;
+  --danger: #ff6b6b;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif-condensed, Impact, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-size: 14px; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { background: var(--ink); color: var(--text); font-family: var(--body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; }
+
+/* Header */
+.topbar { height: 36px; flex: none; display: flex; align-items: center; gap: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--ink); border-bottom: 1px solid var(--line);
+ font-size: 14px; }
+.brand { font-family: var(--display); font-weight: 800; font-style: italic; letter-spacing: .04em; font-size: 19px; text-transform: uppercase; }
+.brand b { color: var(--pink); }
+.lvl { display: flex; align-items: center; gap: 8px; margin-right: auto; min-width: 0; }
+.lvl-chip { font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em; background: var(--pink); color: #1a0c14; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+.lvl-bar { width: 72px; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.lvl-bar i { display: block; height: 100%; background: var(--cyan); width: 0; transition: width .6s ease; }
+
+/* Map */
+.map { position: relative; flex: 1 1 52%; min-height: 220px; overflow: hidden; background: #161c2a; touch-action: manipulation; }
+.map canvas, .map svg, .pins { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map svg { pointer-events: none; }
+.map.placing { cursor: crosshair; }
+.route { fill: none; stroke: var(--pink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 10 8; animation: march 0.9s linear infinite; filter: drop-shadow(0 0 4px rgba(255,95,162,.7)); }
+.route-under { fill: none; stroke: rgba(255,95,162,.25); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes march { to { stroke-dashoffset: -18; } }
+
+.pin { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .02em;
+  background: var(--c); color: #14101a; box-shadow: 0 0 0 3px rgba(14,17,25,.85), 0 2px 8px rgba(0,0,0,.5); }
+.pin.done { opacity: .45; }
+.pin.sel { z-index: 3; }
+.pin.sel::before, .pin.sel::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; animation: ring 1.8s ease-out infinite; }
+.pin.sel::after { animation-delay: .9s; }
+@keyframes ring { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
+.pin-dist { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.home { position: absolute; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.home svg { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(62,224,208,.8)); }
+
+.hud { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); text-align: right; pointer-events: none; z-index: 4; display: grid; gap: 2px; justify-items: end; }
+.stroke { font-family: var(--display); font-weight: 800; font-style: italic; color: #fff; -webkit-text-stroke: 1.5px #0a0a0a; paint-order: stroke fill; letter-spacing: .02em; line-height: 1; text-shadow: 0 2px 0 #0a0a0a; font-variant-numeric: tabular-nums; }
+.hud .xp { font-size: 30px; }
+.hud .streak { font-size: 20px; color: var(--gold); }
+.hud .streak.cold { color: #c9cfdd; }
+
+.map-ctrls { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: 12px; display: grid; gap: 8px; justify-items: end; z-index: 4; }
+.ctrl { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 2px 0; font-family: var(--display); font-weight: 800; font-style: italic; font-size: 17px; color: #fff; -webkit-text-stroke: 1px #0a0a0a; paint-order: stroke fill; text-shadow: 0 2px 0 #0a0a0a; text-transform: uppercase; }
+.ctrl kbd { font-family: var(--display); font-style: normal; font-size: 12px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; -webkit-text-stroke: 0; text-shadow: none; background: rgba(0,0,0,.45); }
+
+.card { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 12px; width: min(300px, calc(100% - 150px)); min-width: 190px; z-index: 5;
+  background: var(--panel); border-top: 3px solid var(--pink); box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 10px 12px 12px; }
+.card-head { display: flex; align-items: center; gap: 10px; }
+.card-head .badge { width: 30px; height: 30px; font-size: 14px; flex: none; }
+.card h2 { font-family: var(--display); font-weight: 700; font-size: 22px; text-transform: uppercase; letter-spacing: .02em; margin: 0; line-height: 1.05; text-wrap: balance; min-width: 0; overflow-wrap: anywhere; }
+.card .meta { color: var(--muted); font-size: 12px; margin: 6px 0 4px; }
+.card p { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.card-actions { display: flex; gap: 12px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.link-btn { background: none; border: 0; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.link-btn.danger { color: var(--danger); }
+
+.banner { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; background: var(--panel-solid); border: 1px solid var(--cyan); padding: 8px 12px; display: flex; gap: 12px; align-items: center; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
+/* Sheet */
+.sheet { flex: 1 1 48%; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, #2a2f40, #1d2130); border-top: 3px solid var(--pink); }
+.tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); flex: none;
+  padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.tab { flex: 1; background: none; border: 0; padding: 12px 0 10px; color: var(--muted); display: grid; place-items: center; position: relative; }
+.tab svg { width: 24px; height: 24px; }
+.tab[aria-selected="true"] { color: #fff; }
+.tab[aria-selected="true"] svg { filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 3px; background: #fff; }
+
+.list { flex: 1; overflow-y: auto; padding-block: 6px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.group h3 { font-family: var(--display); font-weight: 700; font-size: 21px; letter-spacing: .03em; text-transform: uppercase; margin: 12px 0 4px; display: flex; justify-content: space-between; align-items: baseline; }
+.group h3 small { font-family: var(--body); font-weight: 500; font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 10px; background: none; border: 0; text-align: left; font-size: 16px; }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .d { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.row .chk { width: 18px; text-align: center; color: var(--cyan); font-weight: 700; }
+.row.sel { background: linear-gradient(90deg, #f6f7fb 0%, #f6f7fb 55%, rgba(246,247,251,.55) 85%, rgba(246,247,251,.15) 100%); color: #141722; }
+.row.sel .d { color: #3a3f50; }
+.row.sel .chk { color: #141722; }
+.row.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(155,162,184,.6); }
+.row.sel.done .t { color: #555b6e; }
+.badge { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 13px; background: var(--c); color: #14101a; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.empty { color: var(--muted); font-size: 14px; line-height: 1.5; padding: 24px 4px; max-width: 40ch; }
+.empty strong { color: var(--text); font-family: var(--display); font-size: 20px; letter-spacing: .03em; text-transform: uppercase; display: block; margin-bottom: 4px; }
+details.passed summary { list-style: none; cursor: pointer; }
+details.passed summary::-webkit-details-marker { display: none; }
+
+.footer { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-block: 12px 14px; background: #1a1e2b;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.btn { height: 50px; font-family: var(--display); font-weight: 700; font-size: 21px; letter-spacing: .04em; text-transform: uppercase; border: 2px solid var(--line); background: #151927; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--pink); border-color: var(--pink); color: #1a0c14; }
+.btn.primary:hover:not(:disabled) { background: var(--pink-deep); }
+.btn.go { background: var(--cyan); border-color: var(--cyan); color: #06221f; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* Add quest modal */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(5,7,12,.7); display: flex; align-items: flex-end; justify-content: center; }
+.modal-box { width: min(520px, 100%); max-height: 92%; overflow-y: auto; background: var(--panel-solid); border-top: 3px solid var(--pink);
+  padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 14px; }
+@media (min-width: 640px) { .modal { align-items: center; } }
+.modal-box h2 { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 28px; text-transform: uppercase; margin: 0; letter-spacing: .02em; }
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.field input, .field textarea { width: 100%; box-sizing: border-box; background: #161a26; border: 1px solid var(--line); color: var(--text); padding: 10px 12px; font: 16px var(--body); border-radius: 0; }
+.field textarea { resize: vertical; min-height: 60px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { background: #161a26; border: 1px solid var(--line); padding: 8px 12px; font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: .03em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.seg button svg { width: 18px; height: 18px; }
+.seg button[aria-pressed="true"] { background: var(--text); color: #141722; border-color: var(--text); }
+.pos-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.err { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
+.modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Mission passed */
+.passed-fx { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(10,8,14,.75) 0%, rgba(10,8,14,.35) 70%); }
+.passed-fx .inner { text-align: center; display: grid; gap: 6px; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+.passed-fx .big { font-size: clamp(44px, 13vw, 84px); color: var(--gold); -webkit-text-stroke: 2.5px #0a0a0a; text-transform: uppercase; }
+.passed-fx .sub { font-size: clamp(22px, 6vw, 32px); }
+.passed-fx .lvlup { font-size: clamp(18px, 5vw, 24px); color: var(--cyan); }
+@keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .passed-fx .inner { animation: none; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <span class="brand">Quest<b>Map</b></span>
+    <span class="lvl"><span class="lvl-chip" id="lvlChip">LVL 1</span><span class="lvl-bar" title="Progress to next level"><i id="lvlBar"></i></span></span>
+  </header>
+
+  <div class="map" id="map">
+    <canvas id="cv"></canvas>
+    <svg id="routeSvg"></svg>
+    <div class="pins" id="pins"></div>
+    <div class="hud">
+      <div class="stroke xp" id="hudXp">0 XP</div>
+      <div class="stroke streak cold" id="hudStreak">STREAK 0</div>
+    </div>
+    <div class="card" id="card" hidden></div>
+    <div class="map-ctrls">
+      <button class="ctrl" id="btnHome" type="button">Set home <kbd>H</kbd></button>
+    </div>
+    <div class="banner" id="banner" hidden><span id="bannerText">Tap the map to drop the pin</span><button class="link-btn" id="bannerCancel" type="button">Cancel</button></div>
+  </div>
+
+  <div class="sheet">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="list" id="list"></div>
+    <div class="footer">
+      <button class="btn" id="btnAdd" type="button"><span aria-hidden="true" style="font-weight:500">+</span> Add quest</button>
+      <button class="btn primary" id="btnMain" type="button" disabled>Set waypoint</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <form class="modal-box" id="form" novalidate>
+    <h2>New quest</h2>
+    <label class="field"><span>Quest name</span><input id="q-title" maxlength="40" placeholder="e.g. Leg day" autocomplete="off"></label>
+    <div class="field"><span>Type</span><div class="seg" id="q-type"></div></div>
+    <div class="field"><span>Category</span><div class="seg" id="q-cat"></div></div>
+    <label class="field"><span>Briefing (optional)</span><textarea id="q-note" maxlength="160" placeholder="What does mission success look like?"></textarea></label>
+    <div class="field"><span>XP reward</span><div class="seg" id="q-xp"></div></div>
+    <div class="field"><span>Location</span>
+      <div class="pos-row"><button type="button" class="btn" id="q-pin" style="height:40px;font-size:17px;padding:0 14px">Drop pin on map</button><span id="q-pos">No pin yet. It will land near home.</span></div>
+    </div>
+    <p class="err" id="q-err"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="q-cancel">Cancel</button>
+      <button type="submit" class="btn primary">Start quest</button>
+    </div>
+  </form>
+</div>
+
+<div class="passed-fx" id="fx" hidden>
+  <div class="inner">
+    <div class="stroke big">Mission passed!</div>
+    <div class="stroke sub" id="fxXp">+100 XP</div>
+    <div class="stroke lvlup" id="fxLvl" hidden></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- config ----------
+  const ICONS = {
+    all: '<path d="M3.5 11.2 20 4l-7.2 16.5-1.9-7.4z"/>',
+    gym: '<path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/>',
+    errand: '<path d="M5 8.5h14l-1.2 11.5H6.2z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
+    cafe: '<path d="M4 9h12.5v4.5a5 5 0 0 1-5 5h-2.5a5 5 0 0 1-5-5z"/><path d="M16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5"/><path d="M3 21h15"/>',
+    clothes: '<path d="M10 5.5a2 2 0 1 1 3.1 1.7c-.7.5-1.1.9-1.1 1.8v.5L3 16.5h18L12 9.5"/>',
+    fun: '<path d="M9 18V5.5l11-2v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'
+  };
+  const svgIcon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[k] + '</svg>';
+  const CATS = {
+    gym: { label: "Gym", color: "#ff5fa2" },
+    errand: { label: "Errand", color: "#5ec8ff" },
+    cafe: { label: "Café", color: "#9be38b" },
+    clothes: { label: "Clothes", color: "#c79bff" },
+    fun: { label: "Fun", color: "#ffb547" }
+  };
+  const TYPES = { daily: "Daily", errand: "Errands", side: "Side Quests" };
+  const TYPE_SINGULAR = { daily: "Daily", errand: "Errand", side: "Side quest" };
+  const XP_OPTIONS = [50, 100, 150, 250];
+  const WORLD_KM = 6;
+  const ANG = -0.52;
+  const COS = Math.cos(ANG), SIN = Math.sin(ANG);
+  const DEFAULT_PROFILE = { xp: 0, streak: 0, streakDay: null, home: { x: 0.46, y: 0.64 }, waypoint: null };
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props, kids) {
+    const n = document.createElement(tag);
+    if (props) for (const k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "html") n.innerHTML = props[k];
+      else if (k === "style") n.style.cssText = props[k];
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), props[k]);
+      else n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach((c) => c && n.appendChild(c));
+    return n;
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const dayStr = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const today = () => dayStr(new Date());
+  const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); };
+  const initials = (t) => { const w = String(t || "?").trim().split(/\s+/).filter((s) => !/^(the|a|an|to|of)$/i.test(s)); const src = w.length ? w : [String(t || "?")]; return ((src[0] || "?")[0] + (src[1] ? src[1][0] : (src[0][1] || ""))).toUpperCase(); };
+  const toUV = (p) => { const dx = p.x - 0.5, dy = p.y - 0.5; return { u: dx * COS + dy * SIN, v: -dx * SIN + dy * COS }; };
+  const fromUV = (u, v) => ({ x: 0.5 + u * COS - v * SIN, y: 0.5 + u * SIN + v * COS });
+  const levelOf = (xp) => Math.floor(Math.sqrt((xp || 0) / 100)) + 1;
+  const catOf = (q) => CATS[q.cat] || CATS.fun;
+  function distKm(q) {
+    const a = toUV(state.profile.home || DEFAULT_PROFILE.home), b = toUV(q);
+    return (Math.abs(a.u - b.u) + Math.abs(a.v - b.v)) * WORLD_KM;
+  }
+  const fmtKm = (k) => (k < 10 ? k.toFixed(1) : Math.round(k)) + " km";
+  const isDone = (q) => q.type === "daily" ? q.lastDone === today() : !!q.done;
+  const liveStreak = () => { const p = state.profile; return (p.streakDay === today() || p.streakDay === yesterday()) ? (p.streak || 0) : 0; };
+
+  // ---------- state ----------
+  const state = {
+    quests: [], profile: { ...DEFAULT_PROFILE }, selected: null, tab: "all",
+    mode: "loading", placing: null, confirmDelete: false
+  };
+
+  // ---------- storage ----------
+  const LS_KEY = "questmap-v1";
+  const EXAMPLES = [
+    { title: "Hit the Gym", type: "daily", cat: "gym", note: "Head over to the gym and get a 45-minute workout in to keep your streak alive.", xp: 150, x: 0.31, y: 0.40 },
+    { title: "Grocery Run", type: "errand", cat: "errand", note: "Restock the fridge. Protein, fruit, and the good snacks.", xp: 50, x: 0.60, y: 0.53 },
+    { title: "Clothing Trade", type: "errand", cat: "clothes", note: "Drop the bag of old clothes at the swap and find one new piece.", xp: 100, x: 0.39, y: 0.75 },
+    { title: "Grab a Matcha", type: "side", cat: "cafe", note: "Walk to the café, order an iced matcha, sit outside for 20 minutes.", xp: 50, x: 0.53, y: 0.31 }
+  ];
+  let db = null, profileExists = false, profileKnown = false;
+
+  function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) { return null; } }
+  function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify({ quests: state.quests, profile: state.profile })); } catch (e) {} }
+
+  function startLocal() {
+    if (state.mode === "db") return;
+    state.mode = "local";
+    const saved = lsRead();
+    if (saved && Array.isArray(saved.quests)) {
+      state.quests = saved.quests; state.profile = { ...DEFAULT_PROFILE, ...(saved.profile || {}) };
+    } else {
+      state.quests = EXAMPLES.map((q, i) => ({ ...q, id: "ex" + i, created: Date.now() + i }));
+      state.profile = { ...DEFAULT_PROFILE };
+    }
+    pickDefaultSelection(); render();
+  }
+
+  function startDb(d) {
+    db = d; state.mode = "loading";
+    let gotQuests = false;
+    const timer = setTimeout(() => { if (!gotQuests) { state.mode = "error"; render(); } }, 10000);
+    db.collection("quests").onSnapshot((snap) => {
+      gotQuests = true; clearTimeout(timer); state.mode = "db";
+      state.quests = snap.docs.map((s) => ({ ...s.data(), id: s.id }));
+      if (!state.selected || !state.quests.some((q) => q.id === state.selected)) pickDefaultSelection();
+      render();
+    }, () => { clearTimeout(timer); state.mode = "error"; render(); });
+    db.doc("profile/me").onSnapshot((snap) => {
+      profileExists = snap.exists;
+      if (!snap.metadata.fromCache || snap.exists) profileKnown = true;
+      if (snap.exists) state.profile = { ...DEFAULT_PROFILE, ...snap.data() };
+      if (!state.selected) pickDefaultSelection();
+      render();
+    }, () => {});
+  }
+
+  const store = {
+    add(data) {
+      if (state.mode === "db") return db.collection("quests").add(data).then((ref) => ref.id);
+      const id = "q" + Date.now(); state.quests.push({ ...data, id }); lsWrite(); return Promise.resolve(id);
+    },
+    update(id, patch) {
+      const q = state.quests.find((x) => x.id === id); if (q) Object.assign(q, patch);
+      if (state.mode === "db") return db.doc("quests/" + id).update(patch).catch(() => {});
+      lsWrite(); return Promise.resolve();
+    },
+    remove(id) {
+      state.quests = state.quests.filter((x) => x.id !== id);
+      if (state.mode === "db") return db.doc("quests/" + id).delete().catch(() => {});
+      lsWrite(); return Promise.resolve();
+    },
+    profile(patch) {
+      state.profile = { ...state.profile, ...patch };
+      if (state.mode === "db") {
+        const ref = db.doc("profile/me");
+        const p = profileExists ? ref.update(patch) : (profileKnown ? ref.set({ ...state.profile }) : ref.update(patch));
+        profileExists = true;
+        return p.catch(() => ref.set({ ...state.profile }).catch(() => {}));
+      }
+      lsWrite(); return Promise.resolve();
+    }
+  };
+
+  function pickDefaultSelection() {
+    const wp = state.profile.waypoint;
+    if (wp && state.quests.some((q) => q.id === wp)) { state.selected = wp; return; }
+    const open = sortedQuests().find((q) => !isDone(q));
+    state.selected = open ? open.id : null;
+  }
+  function sortedQuests() {
+    const order = { daily: 0, errand: 1, side: 2 };
+    return state.quests.slice().sort((a, b) => (order[a.type] ?? 3) - (order[b.type] ?? 3) || (a.created || 0) - (b.created || 0));
+  }
+
+  // ---------- map drawing ----------
+  const map = $("map"), cv = $("cv"), ctx = cv.getContext("2d");
+  let view = { w: 0, h: 0, S: 1, ox: 0, oy: 0 };
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const riverX = (y) => 0.86 + 0.045 * Math.sin(y * 4.2) - 0.07 * y;
+  const W = (x, y) => [view.ox + x * view.S, view.oy + y * view.S];
+  const toWorld = (px, py) => ({ x: (px - view.ox) / view.S, y: (py - view.oy) / view.S });
+
+  function parkShape() {
+    const r = rng(7), pts = [];
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; const rad = 0.11 * (0.85 + r() * 0.3); pts.push({ x: 0.17 + Math.cos(a) * rad * 1.1, y: 0.58 + Math.sin(a) * rad * 1.25 }); }
+    return pts;
+  }
+  const PARK = parkShape();
+  function inPark(x, y) { const dx = (x - 0.17) / 0.125, dy = (y - 0.58) / 0.145; return dx * dx + dy * dy < 1; }
+
+  function drawMap() {
+    const rect = map.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    view.w = rect.width; view.h = rect.height;
+    view.S = Math.min(view.w, view.h) * 1.08;
+    view.ox = (view.w - view.S) / 2; view.oy = (view.h - view.S) / 2;
+    cv.width = Math.round(view.w * dpr); cv.height = Math.round(view.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const S = view.S;
+
+    ctx.fillStyle = "#3a4560"; ctx.fillRect(0, 0, view.w, view.h); // street color
+
+    // visible world bounds
+    const x0 = toWorld(0, 0).x - 0.1, x1 = toWorld(view.w, 0).x + 0.1, y0 = toWorld(0, 0).y - 0.1, y1 = toWorld(0, view.h).y + 0.1;
+    const du = 0.062, dv = 0.034, r = rng(42);
+    const range = Math.ceil(Math.max(x1 - x0, y1 - y0) / dv) + 4;
+    for (let i = -Math.ceil(range * dv / du); i <= Math.ceil(range * dv / du); i++) {
+      for (let j = -range; j <= range; j++) {
+        const roll = r(), shade = r();
+        const u = i * du, v = j * dv;
+        const c = fromUV(u, v);
+        if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) continue;
+        if (Math.abs(c.x - riverX(c.y)) < 0.075) continue;
+        const avenueU = (i % 4 === 0) ? 0.006 : 0.0035, avenueV = (j % 6 === 0) ? 0.006 : 0.0035;
+        const [px, py] = W(c.x, c.y);
+        ctx.save(); ctx.translate(px, py); ctx.rotate(ANG);
+        ctx.fillStyle = roll < 0.06 ? "#22402f" : (shade < 0.5 ? "#1d2435" : (shade < 0.85 ? "#20283b" : "#252e44"));
+        ctx.fillRect((-du / 2 + avenueU) * S, (-dv / 2 + avenueV) * S, (du - avenueU * 2) * S, (dv - avenueV * 2) * S);
+        ctx.restore();
+      }
+    }
+
+    // park
+    ctx.beginPath();
+    PARK.forEach((p, k) => { const [a, b] = W(p.x, p.y); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.closePath(); ctx.fillStyle = "#1f3d2c"; ctx.fill();
+    ctx.strokeStyle = "#2f5a40"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.setLineDash([4, 5]); ctx.strokeStyle = "rgba(120,180,140,.35)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); let [a, b] = W(0.09, 0.52); ctx.moveTo(a, b); [a, b] = W(0.2, 0.6); let [c1, c2] = W(0.14, 0.45); ctx.quadraticCurveTo(c1, c2, a, b); [a, b] = W(0.24, 0.68); [c1, c2] = W(0.27, 0.6); ctx.quadraticCurveTo(c1, c2, a, b); ctx.stroke();
+    ctx.restore();
+
+    // river
+    ctx.beginPath();
+    const steps = 40;
+    for (let k = 0; k <= steps; k++) { const y = y0 + (y1 - y0) * k / steps; const [px, py] = W(riverX(y) - 0.055, y); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    for (let k = steps; k >= 0; k--) { const y = y0 + (y1 - y0) * k / steps; const [px, py] = W(riverX(y) + 0.055, y); ctx.lineTo(px, py); }
+    ctx.closePath(); ctx.fillStyle = "#0e3550"; ctx.fill(); ctx.strokeStyle = "#1d5a7c"; ctx.lineWidth = 2; ctx.stroke();
+
+    // highways
+    ctx.lineCap = "round";
+    function hwy(pts) {
+      ctx.beginPath(); let [sx, sy] = W(pts[0], pts[1]); ctx.moveTo(sx, sy);
+      const [c1x, c1y] = W(pts[2], pts[3]), [c2x, c2y] = W(pts[4], pts[5]), [ex, ey] = W(pts[6], pts[7]);
+      ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+      ctx.strokeStyle = "#0e1119"; ctx.lineWidth = S * 0.011; ctx.stroke();
+      ctx.strokeStyle = "#d9a93c"; ctx.lineWidth = S * 0.0065; ctx.stroke();
+    }
+    hwy([0.02, 1.15, 0.35, 0.8, 0.55, 0.45, 0.7, -0.2]);
+    hwy([0.5, 1.2, 0.7, 0.9, 0.85, 0.6, 1.2, 0.42]);
+
+    // labels
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    function label(t, x, y, size, color, rot) {
+      const [px, py] = W(x, y); ctx.save(); ctx.translate(px, py); if (rot) ctx.rotate(rot);
+      ctx.font = "700 " + size + "px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,12,18,.85)"; ctx.fillStyle = color;
+      ("letterSpacing" in ctx) && (ctx.letterSpacing = "1.5px");
+      t.split("\n").forEach((line, k, arr) => { const yy = (k - (arr.length - 1) / 2) * size * 1.05; ctx.strokeText(line, 0, yy); ctx.fillText(line, 0, yy); });
+      ctx.restore();
+    }
+    const ls = Math.max(11, Math.round(S * 0.026));
+    label("NORTHSIDE", 0.42, 0.16, ls, "#aab3cc");
+    label("OLD\nQUARTER", 0.27, 0.27, ls, "#aab3cc");
+    label("DOWNTOWN", 0.62, 0.7, ls, "#aab3cc");
+    label("PARK HILL", 0.17, 0.58, ls, "#8fc7a2");
+    label("EAST RIVER", riverX(0.45), 0.45, Math.round(ls * 0.9), "#6fb3d6", 1.25);
+    label("HARBOR", 0.82, 0.9, ls, "#aab3cc");
+
+    // vignette
+    const g = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.35, view.w / 2, view.h / 2, Math.max(view.w, view.h) * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(5,7,12,.55)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, view.w, view.h);
+  }
+
+  // ---------- render ----------
+  function renderHud() {
+    const xp = state.profile.xp || 0, lvl = levelOf(xp);
+    const lo = (lvl - 1) * (lvl - 1) * 100, hi = lvl * lvl * 100;
+    $("lvlChip").textContent = "LVL " + lvl;
+    $("lvlBar").style.width = Math.round(((xp - lo) / (hi - lo)) * 100) + "%";
+    $("lvlBar").parentNode.title = (hi - xp) + " XP to level " + (lvl + 1);
+    $("hudXp").textContent = xp.toLocaleString() + " XP";
+    const s = liveStreak();
+    $("hudStreak").textContent = "STREAK " + s + (s === 1 ? " DAY" : " DAYS");
+    $("hudStreak").classList.toggle("cold", s === 0);
+  }
+
+  function renderPins() {
+    const box = $("pins"); box.innerHTML = "";
+    const home = state.profile.home || DEFAULT_PROFILE.home;
+    const [hx, hy] = W(home.x, home.y);
+    const h = el("div", { class: "home", style: "left:" + hx + "px;top:" + hy + "px" });
+    h.innerHTML = '<svg viewBox="0 0 28 28"><path d="M14 2 25 25 14 19 3 25z" fill="#3ee0d0" stroke="#0e1119" stroke-width="2" stroke-linejoin="round"/></svg>';
+    box.appendChild(h);
+    state.quests.forEach((q) => {
+      const [px, py] = W(q.x, q.y);
+      const sel = q.id === state.selected;
+      const b = el("button", {
+        type: "button", class: "pin" + (sel ? " sel" : "") + (isDone(q) ? " done" : ""),
+        style: "left:" + px + "px;top:" + py + "px;--c:" + catOf(q).color,
+        "aria-label": q.title, text: initials(q.title),
+        onclick: (e) => { e.stopPropagation(); if (state.placing) return; select(q.id); }
+      });
+      if (sel) b.appendChild(el("span", { class: "pin-dist", text: fmtKm(distKm(q)) }));
+      box.appendChild(b);
+    });
+  }
+
+  function renderRoute() {
+    const svg = $("routeSvg");
+    svg.setAttribute("viewBox", "0 0 " + view.w + " " + view.h);
+    svg.innerHTML = "";
+    const q = state.quests.find((x) => x.id === state.profile.waypoint);
+    if (!q || isDone(q)) return;
+    const home = state.profile.home || DEFAULT_PROFILE.home;
+    const a = toUV(home), b = toUV(q), corner = fromUV(b.u, a.v);
+    const pts = [W(home.x, home.y), W(corner.x, corner.y), W(q.x, q.y)].map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+    const ns = "http://www.w3.org/2000/svg";
+    const under = document.createElementNS(ns, "polyline"); under.setAttribute("points", pts); under.setAttribute("class", "route-under");
+    const line = document.createElementNS(ns, "polyline"); line.setAttribute("points", pts); line.setAttribute("class", "route");
+    svg.appendChild(under); svg.appendChild(line);
+  }
+
+  function renderCard() {
+    const card = $("card");
+    const q = state.quests.find((x) => x.id === state.selected);
+    if (!q || state.placing) { card.hidden = true; return; }
+    card.hidden = false; card.innerHTML = "";
+    card.appendChild(el("div", { class: "card-head" }, [
+      el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
+      el("h2", { text: q.title })
+    ]));
+    let meta = TYPE_SINGULAR[q.type] + " · " + catOf(q).label + " · " + fmtKm(distKm(q)) + " · +" + (q.xp || 0) + " XP";
+    if (q.type === "daily" && q.doneCount) meta += " · done " + q.doneCount + "×";
+    card.appendChild(el("div", { class: "meta", text: meta }));
+    if (q.note) card.appendChild(el("p", { text: q.note }));
+    const actions = el("div", { class: "card-actions" });
+    if (state.confirmDelete) {
+      actions.appendChild(el("span", { style: "font-size:12px", text: "Abandon this quest?" }));
+      actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Yes, abandon", onclick: abandon }));
+      actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
+    } else {
+      if (q.type !== "daily" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay quest", onclick: () => { store.update(q.id, { done: false }); render(); } }));
+      actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Move pin", onclick: () => startPlacing({ kind: "move", id: q.id }) }));
+      actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Abandon", onclick: () => { state.confirmDelete = true; renderCard(); } }));
+    }
+    card.appendChild(actions);
+  }
+
+  function renderTabs() {
+    const tabs = $("tabs"); tabs.innerHTML = "";
+    ["all", "gym", "errand", "cafe", "clothes", "fun"].forEach((k) => {
+      tabs.appendChild(el("button", {
+        type: "button", role: "tab", class: "tab", "aria-selected": String(state.tab === k),
+        "aria-label": k === "all" ? "All quests" : CATS[k].label, title: k === "all" ? "All quests" : CATS[k].label,
+        html: svgIcon(k), onclick: () => { state.tab = k; renderTabs(); renderList(); }
+      }));
+    });
+  }
+
+  function row(q) {
+    const done = isDone(q);
+    return el("button", {
+      type: "button", class: "row" + (q.id === state.selected ? " sel" : "") + (done ? " done" : ""),
+      onclick: () => select(q.id)
+    }, [
+      el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
+      el("span", { class: "t", text: q.title }),
+      el("span", { class: "d", text: fmtKm(distKm(q)) }),
+      el("span", { class: "chk", text: done ? "✓" : (q.id === state.profile.waypoint ? "◆" : "") })
+    ]);
+  }
+
+  function renderList() {
+    const list = $("list"); list.innerHTML = "";
+    if (state.mode === "loading") { list.appendChild(el("div", { class: "empty", text: "Loading your quests…" })); return; }
+    if (state.mode === "error") { list.appendChild(el("div", { class: "empty" }, [el("strong", { text: "Save file unreachable" }), document.createTextNode("Your quests couldn't load. Reload the page to try again.")])); return; }
+    const qs = sortedQuests().filter((q) => state.tab === "all" || q.cat === state.tab);
+    if (!state.quests.length) {
+      list.appendChild(el("div", { class: "empty" }, [el("strong", { text: "No quests yet" }), document.createTextNode("Tap ADD QUEST to create your first mission. Make the gym a Daily so it builds your streak.")]));
+      return;
+    }
+    if (!qs.length) { list.appendChild(el("div", { class: "empty", text: "No quests in this category yet." })); return; }
+    const passed = [];
+    ["daily", "errand", "side"].forEach((t) => {
+      const items = qs.filter((q) => q.type === t && (t === "daily" || !q.done));
+      qs.filter((q) => q.type === t && t !== "daily" && q.done).forEach((q) => passed.push(q));
+      if (!items.length) return;
+      const g = el("div", { class: "group" });
+      const h = el("h3", { text: TYPES[t] });
+      if (t === "daily") { const left = items.filter((q) => !isDone(q)).length; h.appendChild(el("small", { text: left ? left + " LEFT TODAY" : "ALL DONE TODAY" })); }
+      g.appendChild(h); items.forEach((q) => g.appendChild(row(q))); list.appendChild(g);
+    });
+    if (passed.length) {
+      const d = el("details", { class: "group passed" });
+      d.appendChild(el("summary", {}, [el("h3", { text: "Missions passed" }, [])]));
+      d.querySelector("h3").appendChild(el("small", { text: passed.length + " · TAP TO SHOW" }));
+      passed.forEach((q) => d.appendChild(row(q)));
+      list.appendChild(d);
+    }
+    if (state.mode === "local") list.appendChild(el("p", { class: "empty", style: "padding:16px 4px 0;font-size:12px", text: "Saved in this browser on this device." }));
+  }
+
+  function renderFooter() {
+    const btn = $("btnMain");
+    const q = state.quests.find((x) => x.id === state.selected);
+    btn.className = "btn primary";
+    if (!q || state.mode === "loading" || state.mode === "error") { btn.disabled = true; btn.textContent = "Set waypoint"; return; }
+    btn.disabled = false;
+    if (isDone(q)) { btn.disabled = true; btn.textContent = q.type === "daily" ? "Done today" : "Passed"; return; }
+    if (state.profile.waypoint === q.id) { btn.className = "btn go"; btn.textContent = "Complete"; return; }
+    btn.textContent = "Set waypoint";
+  }
+
+  function render() {
+    renderHud(); renderPins(); renderRoute(); renderCard(); renderList(); renderFooter();
+    $("btnAdd").disabled = state.mode === "loading" || state.mode === "error";
+  }
+
+  // ---------- actions ----------
+  function select(id) { state.selected = id; state.confirmDelete = false; render(); }
+
+  function abandon() {
+    const id = state.selected; state.confirmDelete = false;
+    if (state.profile.waypoint === id) store.profile({ waypoint: null });
+    store.remove(id); pickDefaultSelection(); render();
+  }
+
+  let fxTimer = null;
+  function mainAction() {
+    const q = state.quests.find((x) => x.id === state.selected);
+    if (!q || isDone(q)) return;
+    if (state.profile.waypoint !== q.id) { store.profile({ waypoint: q.id }); render(); return; }
+    // complete
+    const beforeLvl = levelOf(state.profile.xp);
+    const xp = (state.profile.xp || 0) + (q.xp || 0);
+    const patch = { xp, waypoint: null };
+    if (q.type === "daily") {
+      store.update(q.id, { lastDone: today(), doneCount: (q.doneCount || 0) + 1 });
+      const p = state.profile;
+      if (p.streakDay !== today()) { patch.streak = p.streakDay === yesterday() ? (p.streak || 0) + 1 : 1; patch.streakDay = today(); }
+    } else {
+      store.update(q.id, { done: true, doneAt: Date.now() });
+    }
+    store.profile(patch);
+    const afterLvl = levelOf(xp);
+    $("fxXp").textContent = "+" + (q.xp || 0) + " XP" + (patch.streak ? "  ·  STREAK " + patch.streak : "");
+    $("fxLvl").hidden = afterLvl === beforeLvl; $("fxLvl").textContent = "LEVEL " + afterLvl + " UNLOCKED";
+    $("fx").hidden = false; clearTimeout(fxTimer); fxTimer = setTimeout(() => { $("fx").hidden = true; }, 2600);
+    const next = sortedQuests().find((x) => !isDone(x)); state.selected = next ? next.id : q.id;
+    render();
+  }
+  $("fx").addEventListener("click", () => { $("fx").hidden = true; });
+
+  // placing mode
+  function startPlacing(p) {
+    state.placing = p; map.classList.add("placing");
+    $("bannerText").textContent = p.kind === "home" ? "Tap the map where home is" : "Tap the map to drop the pin";
+    $("banner").hidden = false; $("modal").hidden = true; renderCard();
+  }
+  function stopPlacing() {
+    const p = state.placing; state.placing = null; map.classList.remove("placing"); $("banner").hidden = true;
+    if (p && p.kind === "new") $("modal").hidden = false;
+    render();
+  }
+  map.addEventListener("click", (e) => {
+    if (!state.placing) return;
+    const r = map.getBoundingClientRect();
+    const w = toWorld(e.clientX - r.left, e.clientY - r.top);
+    const pos = { x: +w.x.toFixed(4), y: +w.y.toFixed(4) };
+    const p = state.placing;
+    if (p.kind === "home") store.profile({ home: pos });
+    else if (p.kind === "move") store.update(p.id, { x: pos.x, y: pos.y });
+    else if (p.kind === "new") { draft.pos = pos; $("q-pos").textContent = "Pin dropped. " + fmtKm(distKm(pos)) + " from home."; }
+    stopPlacing();
+  });
+  $("bannerCancel").addEventListener("click", (e) => { e.stopPropagation(); stopPlacing(); });
+  $("btnHome").addEventListener("click", (e) => { e.stopPropagation(); if (state.mode === "loading" || state.mode === "error") return; startPlacing({ kind: "home" }); });
+  $("btnMain").addEventListener("click", mainAction);
+
+  // ---------- add quest form ----------
+  const draft = { type: "side", cat: "gym", xp: 100, pos: null };
+  function seg(boxId, options, key) {
+    const box = $(boxId); box.innerHTML = "";
+    options.forEach((o) => {
+      const b = el("button", { type: "button", "aria-pressed": String(draft[key] === o.value), onclick: () => { draft[key] = o.value; if (key === "cat" && o.value === "gym" && draft.type === "side") { draft.type = "daily"; } buildSegs(); } });
+      if (o.icon) b.innerHTML = svgIcon(o.icon);
+      b.appendChild(document.createTextNode(o.label));
+      box.appendChild(b);
+    });
+  }
+  function buildSegs() {
+    seg("q-type", [{ value: "daily", label: "Daily" }, { value: "errand", label: "Errand" }, { value: "side", label: "Side quest" }], "type");
+    seg("q-cat", Object.keys(CATS).map((k) => ({ value: k, label: CATS[k].label, icon: k })), "cat");
+    seg("q-xp", XP_OPTIONS.map((v) => ({ value: v, label: "+" + v })), "xp");
+  }
+  function openForm() {
+    draft.type = "daily"; draft.cat = "gym"; draft.xp = 100; draft.pos = null;
+    $("q-title").value = ""; $("q-note").value = ""; $("q-err").textContent = "";
+    $("q-pos").textContent = "No pin yet. It will land near home.";
+    buildSegs(); $("modal").hidden = false; setTimeout(() => { try { $("q-title").focus(); } catch (e) {} }, 50);
+  }
+  $("btnAdd").addEventListener("click", openForm);
+  $("q-cancel").addEventListener("click", () => { $("modal").hidden = true; });
+  $("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("modal").hidden = true; });
+  $("q-pin").addEventListener("click", () => startPlacing({ kind: "new" }));
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = $("q-title").value.trim();
+    if (!title) { $("q-err").textContent = "Give the quest a name first."; $("q-title").focus(); return; }
+    const home = state.profile.home || DEFAULT_PROFILE.home;
+    const pos = draft.pos || { x: +(home.x + (Math.random() - 0.5) * 0.3).toFixed(4), y: +(home.y - 0.05 - Math.random() * 0.2).toFixed(4) };
+    const data = { title, type: draft.type, cat: draft.cat, note: $("q-note").value.trim(), xp: draft.xp, x: pos.x, y: pos.y, created: Date.now() };
+    if (data.type === "daily") { data.lastDone = null; data.doneCount = 0; } else { data.done = false; }
+    $("modal").hidden = true;
+    store.add(data).then((id) => { state.selected = id; state.tab = "all"; renderTabs(); render(); }).catch(() => { $("q-err").textContent = "Couldn't save that quest. Try again."; $("modal").hidden = false; });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("input, textarea")) return;
+    if (e.key === "Escape") { if (state.placing) stopPlacing(); else if (!$("modal").hidden) $("modal").hidden = true; else $("fx").hidden = true; }
+    if ((e.key === "h" || e.key === "H") && $("modal").hidden && !state.placing && state.mode !== "loading") startPlacing({ kind: "home" });
+  });
+
+  // ---------- boot ----------
+  let rz = null;
+  new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { drawMap(); renderPins(); renderRoute(); }); }).observe(map);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawMap(); });
+  renderTabs(); drawMap(); render();
+
+  if (window.claude && typeof window.claude.use === "function") {
+    window.claude.use("db").then((d) => { if (d) startDb(d); else startLocal(); }).catch(startLocal);
+  } else {
+    startLocal();
+  }
+})();
+</script>
+
+</body>
+</html>
