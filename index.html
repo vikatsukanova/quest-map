@@ -112,6 +112,16 @@ a.link-btn { color: var(--cyan); }
 
 /* Sheet */
 .sheet { flex: 1 1 46%; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, #2a2f40, #1d2130); border-top: 3px solid var(--pink); }
+.handle { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 26px; background: none; border: 0; width: 100%; color: var(--muted); font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; touch-action: none; }
+.handle::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: #5a6180; }
+.handle span { display: none; }
+.collapsed .handle { height: 40px; }
+.collapsed .handle span { display: inline; }
+.collapsed .tabs, .collapsed .list, .collapsed .footer { display: none; }
+.collapsed .sheet { flex: none; }
+.collapsed .map-wrap { flex: 1 1 auto; }
+.card-x { margin-left: auto; align-self: flex-start; background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 2px 4px 8px; }
+.card-x:hover { color: var(--text); }
 .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); flex: none;
   padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
 .tab { flex: 1; background: none; border: 0; padding: 12px 0 10px; color: var(--muted); display: grid; place-items: center; position: relative; }
@@ -208,7 +218,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="banner" id="banner" hidden><span id="bannerText">Tap the map to drop the pin</span><button class="link-btn strong" id="bannerCancel" type="button">Cancel</button></div>
   </div>
 
-  <div class="sheet">
+  <div class="sheet" id="sheet">
+    <button class="handle" id="handle" type="button" aria-label="Hide or show quests"><span id="handleText">Show quests</span></button>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="list" id="list"></div>
     <div class="footer">
@@ -353,7 +364,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const isDone = (q) => q.type === "goal" ? doneToday(q) : !!q.done;
 
   // ---------- state & storage ----------
-  const state = { quests: [], profile: { xp: 0, home: null, waypoint: null }, selected: null, tab: "all", placing: null, confirmDelete: false, me: null };
+  const state = { quests: [], profile: { xp: 0, home: null, waypoint: null }, selected: null, tab: "all", placing: null, confirmDelete: false, me: null, cardHidden: false };
 
   function save() { try { localStorage.setItem(LS_KEY, JSON.stringify({ v: 2, quests: state.quests, profile: state.profile })); } catch (e) {} }
   function seedQuests() {
@@ -522,11 +533,12 @@ details.passed summary::-webkit-details-marker { display: none; }
   function renderCard() {
     const card = $("card");
     const q = state.quests.find((x) => x.id === state.selected);
-    if (!q || state.placing) { card.hidden = true; return; }
+    if (!q || state.placing || state.cardHidden) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = "";
     card.appendChild(el("div", { class: "card-head" }, [
       el("span", { class: "badge", style: "--c:" + catOf(q).color, text: initials(q.title) }),
-      el("h2", { text: q.title })
+      el("h2", { text: q.title }),
+      el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
     ]));
     const dl = distLabel(q);
     let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
@@ -628,7 +640,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- actions ----------
   function select(id, pan) {
-    state.selected = id; state.confirmDelete = false; render();
+    state.selected = id; state.confirmDelete = false; state.cardHidden = false; render();
     const q = state.quests.find((x) => x.id === id);
     if (pan && q && hasPos(q)) map.panTo([q.lat, q.lng]);
   }
@@ -690,7 +702,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     render();
   }
   map.on("click", async (e) => {
-    if (!state.placing) return;
+    if (!state.placing) { if (!state.cardHidden) { state.cardHidden = true; renderCard(); } return; }
     const pos = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
     const p = state.placing;
     if (p.kind === "form") { draft.pos = { ...pos, address: "" }; $("q-picked").textContent = "Pin dropped. Looking up the address…"; }
@@ -835,11 +847,35 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (e.key === "r" || e.key === "R") fitAll();
   });
 
+  // ---------- collapsible quest sheet ----------
+  function setCollapsed(c) {
+    $("app").classList.toggle("collapsed", c);
+    const q = state.quests.find((x) => x.id === state.selected);
+    $("handleText").textContent = "Show quests" + (q ? " · " + q.title : "");
+    try { localStorage.setItem("questmap-collapsed", c ? "1" : "0"); } catch (e) {}
+    setTimeout(() => map.invalidateSize(), 50);
+  }
+  const isCollapsed = () => $("app").classList.contains("collapsed");
+  let swipeY = null, swiped = false;
+  const sheetTop = [$("handle"), $("tabs")];
+  sheetTop.forEach((n) => {
+    n.addEventListener("touchstart", (e) => { swipeY = e.touches[0].clientY; swiped = false; }, { passive: true });
+    n.addEventListener("touchmove", (e) => {
+      if (swipeY === null) return;
+      const dy = e.touches[0].clientY - swipeY;
+      if (dy > 40 && !isCollapsed()) { setCollapsed(true); swipeY = null; swiped = true; }
+      else if (dy < -30 && isCollapsed()) { setCollapsed(false); swipeY = null; swiped = true; }
+    }, { passive: true });
+    n.addEventListener("touchend", () => { swipeY = null; }, { passive: true });
+  });
+  $("handle").addEventListener("click", () => { if (swiped) { swiped = false; return; } setCollapsed(!isCollapsed()); });
+
   // ---------- boot ----------
   load();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); fitAll();
+  try { if (localStorage.getItem("questmap-collapsed") === "1") setCollapsed(true); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); } });
   new ResizeObserver(() => map.invalidateSize()).observe($("mapWrap"));
