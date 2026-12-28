@@ -102,7 +102,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .ctrl { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 2px 0; font-family: var(--display); font-weight: 800; font-style: italic; font-size: 17px; color: #fff; -webkit-text-stroke: 1px #0a0a0a; paint-order: stroke fill; text-shadow: 0 2px 0 #0a0a0a; text-transform: uppercase; }
 .ctrl kbd { font-family: var(--display); font-style: normal; font-size: 12px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; -webkit-text-stroke: 0; text-shadow: none; background: rgba(0,0,0,.45); }
 
-.card { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 12px; width: min(310px, calc(100% - 140px)); min-width: 200px; z-index: 600;
+.card { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 12px; width: min(320px, calc(100% - 128px)); min-width: 220px; z-index: 600;
   background: var(--panel); border-top: 3px solid var(--pink); box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 10px 12px 12px; max-height: calc(100% - 24px); overflow-y: auto; }
 .card-head { display: flex; align-items: center; gap: 10px; }
 .card-head .badge { width: 30px; height: 30px; font-size: 14px; flex: none; }
@@ -292,6 +292,9 @@ details.passed summary::-webkit-details-marker { display: none; }
 .card h2 { font-size: 21px; }
 .card-fav { padding: 4px 7px; font-size: 16px; }
 .card-head .card-x { padding: 0 0 4px 2px; }
+.card h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav-link { color: var(--gold) !important; text-decoration: none; font-weight: 600; }
+.fav-link:not(.on) { color: var(--muted) !important; }
 </style>
 </head>
 <body>
@@ -446,7 +449,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-2012";
+  const APP_VERSION = "2026.12.27-2017";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -859,26 +862,35 @@ details.passed summary::-webkit-details-marker { display: none; }
     });
     new ResizeObserver(() => clampCard()).observe($("mapWrap"));
   })();
+  // shrink the heading until it fits on one line (down to 15px, then ellipsis)
+  function fitTitle(h) {
+    if (!h) return;
+    h.style.whiteSpace = "nowrap";
+    let size = state.cardMin ? 19 : 22; h.style.fontSize = size + "px";
+    while (h.scrollWidth > h.clientWidth + 1 && size > 16) { size -= 1; h.style.fontSize = size + "px"; }
+    // still too long: wrap between words (never mid-word) on up to two lines
+    if (h.scrollWidth > h.clientWidth + 1 && !state.cardMin) { h.style.whiteSpace = "normal"; h.style.fontSize = "19px"; }
+  }
   function renderCard() {
     const card = $("card");
     const q = state.quests.find((x) => x.id === state.selected);
     if (!q || state.placing || state.cardHidden) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = "";
     card.classList.toggle("min", !!state.cardMin);
-    const t0 = tgt(q), place = placeName(q, t0);
+    const t0 = tgt(q), placeFull = placeName(q, t0), cut = placeFull.indexOf(" - ");
+    const place = cut > 0 ? placeFull.slice(0, cut) : placeFull, placeArea = cut > 0 ? placeFull.slice(cut + 3) : "";
     const r0 = hasLoc(q) && origin() ? routeFor(q) : null;
     const peek = q.type === "goal" ? weekCount(q) + "/" + (q.perWeek || 1) + " this week" : (r0 && r0.dur ? fmtDur(r0.dur) + " · " + fmtDist(r0.dist) : (distLabel(q) || ""));
     card.appendChild(el("div", { class: "card-head", title: "Drag to move" }, [
       el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
       el("div", { class: "card-title" }, [el("h2", { text: place || q.title }), state.cardMin && peek ? el("span", { class: "peek", text: peek }) : null]),
-      t0 ? el("button", { type: "button", class: "card-fav", "aria-pressed": String(!!t0.fav), "aria-label": t0.fav ? "Remove from Faves" : "Add to Faves", title: t0.fav ? "In your Faves" : "Add to Faves", text: t0.fav ? "★" : "☆", onclick: () => toggleFav(q, t0) }) : null,
       el("button", { type: "button", class: "card-min", "aria-label": state.cardMin ? "Expand card" : "Collapse card", "aria-expanded": String(!state.cardMin), title: state.cardMin ? "Expand" : "Collapse",
         html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (state.cardMin ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6") + '"/></svg>',
         onclick: () => { state.cardMin = !state.cardMin; try { localStorage.setItem("questmap-cardmin", state.cardMin ? "1" : ""); } catch (e) {} renderCard(); clampCard(); } }),
       el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
     ]));
     const dl = distLabel(q);
-    let meta = (place ? q.title + " · " : "") + (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + (dl && !(hasLoc(q) && origin()) ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
+    let meta = (placeArea ? placeArea + " · " : "") + (place ? q.title + " · " : "") + (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + (dl && !(hasLoc(q) && origin()) ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
     card.appendChild(el("div", { class: "meta", text: meta }));
     if (hasLoc(q) && origin()) {
       const modes = el("div", { class: "modes", role: "group", "aria-label": "Travel mode" });
@@ -901,7 +913,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
       dots.appendChild(document.createTextNode(n >= need ? " Goal hit this week" : " " + remaining + " to go · " + daysLeftInWeek() + (daysLeftInWeek() === 1 ? " day" : " days") + " left"));
       card.appendChild(dots);
-      if (isWarmup(q)) card.appendChild(el("p", { style: "color:var(--teal-text);font-size:12px", text: "Warm-up week: this week doesn't count. Penalties start with the week of " + parseDay(firstJudged(q)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "." }));
+      if (isWarmup(q)) card.appendChild(el("p", { style: "color:var(--teal-text);font-size:12px", text: "Warm-up week, no penalty. Counts from " + parseDay(firstJudged(q)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "." }));
       else if (n < need && remaining > left) card.appendChild(el("p", { style: "color:var(--danger);font-size:12px", text: "Out of days this week. Missed sessions cost " + (q.penalty || 0) + " XP each on Monday." }));
       else if (q.penalty) card.appendChild(el("p", { style: "color:var(--muted);font-size:12px", text: "Each missed session costs " + q.penalty + " XP on Monday." }));
     }
@@ -919,6 +931,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Yes, abandon", onclick: abandon }));
       actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
     } else {
+      if (t0) actions.appendChild(el("button", { type: "button", class: "link-btn fav-link" + (t0.fav ? " on" : ""), "aria-pressed": String(!!t0.fav), text: t0.fav ? "★ Faved" : "☆ Fave", onclick: () => toggleFav(q, t0) }));
       actions.appendChild(el("button", { type: "button", class: "link-btn strong", text: locs(q).length > 1 ? "Edit / add locations" : "Edit", onclick: () => openForm(q, locs(q).length > 1) }));
       if (hasLoc(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
@@ -926,6 +939,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Abandon", onclick: () => { state.confirmDelete = true; renderCard(); } }));
     }
     card.appendChild(actions);
+    fitTitle(card.querySelector("h2"));
     clampCard();
   }
 
