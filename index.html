@@ -259,6 +259,12 @@ details.passed summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .fx .inner, .card, .modal, .modal-box, .fx { animation: none !important; } .sheet, .handle, .tabs, .list, .footer, .card, .pin { transition: none !important; } }
 /* light map under the dark UI */
 #map, .leaflet-container { background: #ece9e2; }
+.stroke { -webkit-text-stroke: 2px #0a0a0a; text-shadow: 0 2px 0 #0a0a0a, 0 0 8px rgba(0,0,0,.55); }
+.hud .goal.risk { color: #ff9a9a; }
+.hud .goal.met { color: var(--gold); }
+.ctrl { -webkit-text-stroke: 1.5px #0a0a0a; text-shadow: 0 2px 0 #0a0a0a, 0 0 8px rgba(0,0,0,.55); }
+.pin-dist { font-size: 14px; -webkit-text-stroke: 3px #0a0a0a; paint-order: stroke fill; text-shadow: 0 0 6px rgba(0,0,0,.5); }
+.fx .big { -webkit-text-stroke: 2.5px #0a0a0a; }
 </style>
 </head>
 <body>
@@ -413,7 +419,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1946";
+  const APP_VERSION = "2026.12.27-1948";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -672,6 +678,14 @@ details.passed summary::-webkit-details-marker { display: none; }
       const j = await r.json(); return j.display_name || "";
     } catch (e) { return ""; }
   }
+  // "Blocshop, 2985, Rue Sainte-Catherine Est, …" -> "2985 Rue Sainte-Catherine Est" (the name is already shown above it)
+  function streetLine(p) {
+    const parts = String(p.address || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const skip = [p.name].concat(String(p.name || "").split(" - ")).filter(Boolean).map((x) => x.toLowerCase());
+    while (parts.length && (skip.includes(parts[0].toLowerCase()) || (!/\d/.test(parts[0]) && parts.length > 2 && /^\d/.test(parts[1])))) parts.shift();
+    if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, parts[0] + " " + parts[1]);
+    return parts.slice(0, 1).join(", ");
+  }
   const shortAddr = (a) => String(a || "").split(",").slice(0, 3).join(",").trim();
 
   function wireSearch(inputId, btnId, resultsId, onPick, errId) {
@@ -736,7 +750,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const n = weekCount(q), need = q.perWeek || 1;
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
       const cls = n >= need ? " met" : (remaining > left && !isWarmup(q) ? " risk" : "");
-      hud.appendChild(el("div", { class: "stroke goal" + cls, text: (q.cat === "gym" ? "GYM" : q.title.toUpperCase().slice(0, 14)) + " " + n + "/" + need + " THIS WEEK" }));
+      hud.appendChild(el("div", { class: "stroke goal" + cls, text: (q.cat === "gym" ? "GYM" : q.title.toUpperCase().slice(0, 14)) + " " + n + "/" + need }));
       if (q.streakWeeks) hud.appendChild(el("div", { class: "stroke sub", text: q.streakWeeks + "-WEEK STREAK" }));
     });
   }
@@ -753,7 +767,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
     ]));
     const dl = distLabel(q);
-    let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
+    let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl && !(hasLoc(q) && origin()) ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
     card.appendChild(el("div", { class: "meta", text: meta }));
     if (hasLoc(q) && origin()) {
       const modes = el("div", { class: "modes", role: "group", "aria-label": "Travel mode" });
@@ -785,10 +799,10 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!t) card.appendChild(el("div", { class: "addr", text: "No place set, so you can do this anywhere. Tap Edit to add one." }));
     else if (nLoc > 1) {
       card.appendChild(el("div", { class: "addr", style: "color:var(--text);font-weight:600", text: locLabel(q, t) }));
-      const line = el("div", { class: "addr", text: (shortAddr(t.address) || "Pinned on the map") + " · " + (state.selLoc != null ? "1 of " + nLoc + " places " : "closest of " + nLoc + " places ") });
+      const line = el("div", { class: "addr", text: (streetLine(t) ? streetLine(t) + " · " : "") + (state.selLoc != null ? "1 of " + nLoc + " places " : "closest of " + nLoc + " places ") });
       if (state.selLoc != null) line.appendChild(el("button", { type: "button", class: "link-btn", text: "Go to closest", onclick: () => { state.selLoc = null; render(); } }));
       card.appendChild(line);
-    } else card.appendChild(el("div", { class: "addr", text: (t.name ? t.name + " · " : "") + (shortAddr(t.address) || "Pinned on the map") }));
+    } else card.appendChild(el("div", { class: "addr", text: t.name ? t.name + (streetLine(t) ? " · " + streetLine(t) : "") : (shortAddr(t.address) || "Pinned on the map") }));
     const actions = el("div", { class: "card-actions" });
     if (state.confirmDelete) {
       actions.appendChild(el("span", { style: "font-size:12px", text: "Abandon this quest?" }));
@@ -862,7 +876,7 @@ details.passed summary::-webkit-details-marker { display: none; }
         // one row per store, closest first
         g.appendChild(el("div", { class: "subhead" }, [
           el("span", { text: q.title }),
-          el("small", { text: all.length + " LOCATIONS" + (q.type === "goal" ? " · " + weekCount(q) + "/" + (q.perWeek || 1) + " THIS WEEK" + (doneToday(q) ? " · ✓ TODAY" : "") : "") }),
+          el("small", { text: all.length + " LOCATIONS" + (q.type === "goal" ? " · " + weekCount(q) + "/" + (q.perWeek || 1) + " WK" + (doneToday(q) ? " · ✓ TODAY" : "") : "") }),
           el("button", { type: "button", class: "sub-edit", text: "Edit", onclick: (e) => { e.stopPropagation(); openForm(q, true); } })
         ]));
         const o = origin();
@@ -899,7 +913,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     state.quests.filter((q) => q.type !== "goal" && !q.done && hasLoc(q) && dist(tgt(q)) < 2).sort((a, b) => dist(tgt(a)) - dist(tgt(b))).slice(0, 3).forEach((q) => add(q, "near"));
     if (!sug.length) return;
     const g2 = el("div", { class: "group" });
-    const h2 = el("h3", { text: "On your radar" }); h2.appendChild(el("small", { text: "DUE THIS WEEK & NEARBY" }));
+    const h2 = el("h3", { text: "On your radar" }); h2.appendChild(el("small", { text: "DUE & NEARBY" }));
     g2.appendChild(h2);
     sug.forEach((x) => g2.appendChild(row(x.q)));
     list.appendChild(g2);
