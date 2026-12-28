@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-kFm0bY+7nMsfr0lPWSjBpr3lS0NtNHP1iSxFMwZzA3E='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-eL9NhS+LayKWdG5WlrOMtE1LbG6nayRmbCzFAjq8l54='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -354,6 +354,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 .ibtn.star.on{color:var(--gold);border-color:rgba(244,198,79,.6)}
 .ibtn.star.on svg{fill:var(--gold)}
 .ibtn.del{color:var(--danger)}
+.ibtn.go{color:var(--teal-text)}
 </style>
 </head>
 <body>
@@ -483,6 +484,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- config ----------
   const ICONS = {
+    nav: '<path d="M20.5 3.5 3.5 10.5l7 2.5 2.5 7z"/>',
     trash: '<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6M14 10.5v6"/>',
     fav: '<path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>',
     all: '<path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>',
@@ -567,7 +569,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1129";
+  const APP_VERSION = "2026.12.28-1131";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1053,10 +1055,10 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
     } else {
       const isFav = t0 ? !!t0.fav : !!q.fav;
-      if (hasLoc(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
       if (q.type !== "goal" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay", onclick: () => { q.done = false; save(); render(); } }));
       const icons = el("div", { class: "card-icons" });
+      if (hasLoc(q)) icons.appendChild(el("a", { class: "ibtn go", href: directionsUrl(q), target: "_blank", rel: "noopener", "aria-label": "Directions in Maps", title: "Directions", html: svgIcon("nav") }));
       icons.appendChild(el("button", { type: "button", class: "ibtn star" + (isFav ? " on" : ""), "aria-pressed": String(isFav), "aria-label": isFav ? "Remove from faves" : "Add to faves", title: isFav ? "Remove from faves" : "Add to faves", html: svgIcon("fav"), onclick: () => toggleFav(q, t0) }));
       icons.appendChild(el("button", { type: "button", class: "ibtn", "aria-label": "Edit quest", title: "Edit", html: svgIcon("pencil"), onclick: () => openForm(q, locs(q).length > 1) }));
       icons.appendChild(el("button", { type: "button", class: "ibtn del", "aria-label": "Abandon quest", title: "Abandon", html: svgIcon("trash"), onclick: () => { state.confirmDelete = true; renderCard(); } }));
