@@ -410,7 +410,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1926";
+  const APP_VERSION = "2026.12.27-1931";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -529,6 +529,13 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!c) { c = { id: "sports", label: "Sports", color: "#ff7a5c", icon: "sport" }; state.profile.cats.splice(1, 0, c); }
     state.quests.forEach((q) => { if (/\bski|snowboard|skating|skate\b/i.test(q.title)) q.cat = c.id; });
     state.profile.sportsCat = true; syncCats(); save();
+  }
+  // one-time: climbing belongs with skiing under Sports
+  function migrateClimbing() {
+    if (state.profile.climbCat) return;
+    const c = state.profile.cats.find((x) => /^sports?$/i.test(x.label));
+    if (c) state.quests.forEach((q) => { if (/climb|boulder|bloc/i.test(q.title)) q.cat = c.id; });
+    state.profile.climbCat = true; save();
   }
   function migrateMoney() {
     if (state.profile.moneyCat) return;
@@ -1393,6 +1400,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   syncCats();
   migrateMoney();
   migrateSports();
+  migrateClimbing();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); fitAll();
