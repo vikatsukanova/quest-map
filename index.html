@@ -405,7 +405,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1857";
+  const APP_VERSION = "2026.12.27-1920";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -477,6 +477,9 @@ details.passed summary::-webkit-details-marker { display: none; }
     return k < 1 ? Math.round(k * 1000 / 10) * 10 + " m" : (k < 10 ? k.toFixed(1) : Math.round(k)) + " km";
   }
   const weekCount = (q, wkStart) => { const s = wkStart || thisWeek(); const e = dayStr(addDays(parseDay(s), 7)); return (q.log || []).filter((d) => d >= s && d < e).length; };
+  // the week a goal is created is a free warm-up week; judging starts the Monday after
+  const firstJudged = (q) => q.settledThrough ? dayStr(addDays(parseDay(q.settledThrough), 7)) : dayStr(addDays(mondayOf(new Date(q.created || Date.now())), 7));
+  const isWarmup = (q) => q.type === "goal" && thisWeek() < firstJudged(q);
   const doneToday = (q) => (q.log || []).includes(today());
   const isDone = (q) => q.type === "goal" ? doneToday(q) : !!q.done;
 
@@ -527,7 +530,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     state.quests.forEach((q) => {
       if (q.type !== "goal") return;
       // first week judged is the first full week after the goal was created
-      let wk = q.settledThrough ? dayStr(addDays(parseDay(q.settledThrough), 7)) : dayStr(addDays(mondayOf(new Date(q.created || Date.now())), 7));
+      let wk = firstJudged(q);
       let guard = 0;
       while (wk < cur && guard++ < 60) {
         const n = weekCount(q, wk), need = q.perWeek || 1;
@@ -703,7 +706,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     state.quests.filter((q) => q.type === "goal").slice(0, 3).forEach((q) => {
       const n = weekCount(q), need = q.perWeek || 1;
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
-      const cls = n >= need ? " met" : (remaining > left ? " risk" : "");
+      const cls = n >= need ? " met" : (remaining > left && !isWarmup(q) ? " risk" : "");
       hud.appendChild(el("div", { class: "stroke goal" + cls, text: (q.cat === "gym" ? "GYM" : q.title.toUpperCase().slice(0, 14)) + " " + n + "/" + need + " THIS WEEK" }));
       if (q.streakWeeks) hud.appendChild(el("div", { class: "stroke sub", text: q.streakWeeks + "-WEEK STREAK" }));
     });
@@ -744,7 +747,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
       dots.appendChild(document.createTextNode(n >= need ? " Goal hit this week" : " " + remaining + " to go · " + daysLeftInWeek() + (daysLeftInWeek() === 1 ? " day" : " days") + " left"));
       card.appendChild(dots);
-      if (n < need && remaining > left) card.appendChild(el("p", { style: "color:#ff8a8a;font-size:12px", text: "Out of days this week. Missed sessions cost " + (q.penalty || 0) + " XP each on Monday." }));
+      if (isWarmup(q)) card.appendChild(el("p", { style: "color:var(--cyan);font-size:12px", text: "Warm-up week: this week doesn't count. Penalties start with the week of " + parseDay(firstJudged(q)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "." }));
+      else if (n < need && remaining > left) card.appendChild(el("p", { style: "color:#ff8a8a;font-size:12px", text: "Out of days this week. Missed sessions cost " + (q.penalty || 0) + " XP each on Monday." }));
       else if (q.penalty) card.appendChild(el("p", { style: "color:var(--muted);font-size:12px", text: "Each missed session costs " + q.penalty + " XP on Monday." }));
     }
     if (q.note) card.appendChild(el("p", { style: "margin-top:6px", text: q.note }));
