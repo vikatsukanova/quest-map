@@ -382,7 +382,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   <div class="fit-body">
     <h3>Fitness</h3>
     <div class="fit-list" id="fitList"></div>
-    <p class="fit-note">Each card is one of your weekly goals from Quest Map. Checking in here or on the map counts in both. Miss a week and you lose XP and drop back to level 1.</p>
+    <p class="fit-note">Each card is one of your Gym or Sports weekly goals from Quest Map. Checking in here or on the map counts in both. Miss a week and you lose XP and drop back to level 1.</p>
   </div>
 </div>
 
@@ -504,7 +504,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-2224";
+  const APP_VERSION = "2026.12.27-2226";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1171,7 +1171,10 @@ details.passed summary::-webkit-details-marker { display: none; }
   const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
   const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>';
-  const goals = () => state.quests.filter((q) => q.type === "goal");
+  const FIT_CAT_RE = /gym|sport|fitness|workout/i;
+  const FIT_TITLE_RE = /\b(gym|workout|cardio|running|run|jog\w*|yoga|pilates|climb\w*|boulder\w*|swim\w*|cycling|bike|boxing|lift\w*|hike|hiking|ski\w*|stretch\w*)\b/i;
+  const isFitness = (q) => q.cat === "gym" || q.cat === "sports" || FIT_CAT_RE.test(catOf(q).label || "") || FIT_TITLE_RE.test(q.title || "");
+  const goals = () => state.quests.filter((q) => q.type === "goal" && isFitness(q));
   const lastLog = (q) => (q.log || []).slice().sort().pop() || null;
   const daysSince = (d) => d ? Math.round((parseDay(today()) - parseDay(d)) / 864e5) : Infinity;
   function goalInfo(q) {
@@ -1183,8 +1186,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   function bodyState() {
     const gs = goals(); if (!gs.length) return { text: "Healthy", cls: "" };
-    const active = gs.filter((q) => q.cat === "gym" || q.cat === "sports"); const pool = active.length ? active : gs;
-    const gap = Math.min(...pool.map((q) => daysSince(lastLog(q))));
+    const gap = Math.min(...gs.map((q) => daysSince(lastLog(q))));
     const anyRisk = gs.some((q) => goalInfo(q).risk);
     const fresh = gs.every((q) => isWarmup(q) && !(q.log || []).length);
     if (!fresh && gap >= 8) return { text: "Out of shape", cls: "bad" };
@@ -1214,7 +1216,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const list = $("fitList"); list.innerHTML = "";
     const gs = goals();
     if (!gs.length) {
-      list.appendChild(el("div", { class: "fit-empty", text: "No workouts yet. On the map, tap Add quest and pick Weekly goal (for example Gym, 3 times a week). It will show up here." }));
+      list.appendChild(el("div", { class: "fit-empty", text: "No workouts yet. On the map, tap Add quest, pick Weekly goal and the Gym or Sports category (for example Gym, 3 times a week). It will show up here." }));
       return;
     }
     const focus = gs.find((q) => !doneToday(q) && goalInfo(q).risk) || gs.find((q) => !doneToday(q) && !goalInfo(q).met) || null;
