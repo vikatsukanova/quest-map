@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1119">
+<meta name="theme-color" content="#161a26">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,22 +16,24 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* Layout: one-screen game UI. Real night map on top, quest log below, two big action buttons pinned at the bottom. Single dark look by choice. */
+/* Layout: one-screen game UI. Light street map on top, quest log below, two big action buttons pinned at the bottom. Light look with a dark header strip, by choice. */
 :root {
-  --ink: #0e1119;
-  --panel: rgba(36, 40, 54, 0.95);
-  --panel-solid: #242836;
-  --line: #3a4058;
-  --text: #eef0f6;
-  --muted: #9ba2b8;
+  --ink: #161a26;
+  --panel: rgba(255, 255, 255, 0.97);
+  --panel-solid: #ffffff;
+  --line: #dcdfe7;
+  --text: #161a26;
+  --muted: #687089;
+  --field: #f3f4f8;
+  --teal-text: #0d8a81;
   --pink: #ff5fa2;
   --pink-deep: #e2478a;
   --cyan: #3ee0d0;
   --gold: #f4c64f;
-  --danger: #ff6b6b;
+  --danger: #d9363e;
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: dark;
+  color-scheme: light;
 }
 html, body { height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -63,7 +65,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .map-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
 #map { position: absolute; inset: 0; background: #11151f; }
 .leaflet-container { font-family: var(--body); background: #11151f; }
-.night-tiles img.leaflet-tile { filter: invert(1) hue-rotate(195deg) brightness(.85) contrast(.95) saturate(.55); }
 .leaflet-control-attribution { background: rgba(14,17,25,.75) !important; color: var(--muted) !important; font-size: 10px; }
 .leaflet-control-attribution a { color: #c9cfdd !important; }
 .leaflet-control-zoom { display: none; }
@@ -257,6 +258,41 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fx .tap { font-family: var(--body); font-size: 12px; color: var(--muted); margin-top: 10px; }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .fx .inner, .card, .modal, .modal-box, .fx { animation: none !important; } .sheet, .handle, .tabs, .list, .footer, .card, .pin { transition: none !important; } }
+/* ---- light theme ---- */
+body { background: linear-gradient(180deg, var(--ink) 50%, #eef0f4 50%); }
+.app { background: #fff; }
+.topbar { background: var(--ink); color: #eef0f6; border-bottom: 0; }
+.topbar .icon-btn { color: #c9cfdd; }
+.lvl-bar { background: #3a4058; }
+#map, .leaflet-container { background: #ece9e2; }
+.leaflet-control-attribution { background: rgba(255,255,255,.85) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: #2f6fd6 !important; }
+.pin { box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(22,26,38,.35); }
+.hud .sub { color: #fff; }
+.card { box-shadow: 0 10px 30px rgba(22,26,38,.22); }
+.modes button { background: var(--field); }
+.modes button[aria-pressed="true"] { color: #fff; }
+.banner { box-shadow: 0 6px 20px rgba(22,26,38,.25); }
+.sheet { background: linear-gradient(180deg, #ffffff, #f6f7fa); }
+.expanded .sheet { box-shadow: 0 -10px 30px rgba(22,26,38,.18); }
+.handle::before { background: #c5c9d6; }
+.tab[aria-selected="true"] { color: var(--text); }
+.tab[aria-selected="true"] svg { filter: none; }
+.tab[aria-selected="true"]::after { background: currentColor; }
+.row.sel { background: linear-gradient(90deg, #161a26 0%, #161a26 55%, rgba(22,26,38,.75) 85%, rgba(22,26,38,.2) 100%); color: #fff; }
+.row.sel .d, .row.sel .chk { color: #c9cfdd; }
+.row.sel.done .t { color: #9ba2b8; }
+.badge { box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(22,26,38,.25); }
+.footer { background: #eef0f4; border-top: 1px solid var(--line); }
+.btn { background: #fff; color: var(--text); }
+.btn.primary { color: #fff; }
+.modal { background: rgba(22,26,38,.45); }
+.field input, .field textarea, .seg button, .results button, .res-item, .cat-edit { background: var(--field); }
+.seg button[aria-pressed="true"] { color: #fff; }
+.icon-pick, .cat-edit select { background: #fff; }
+.swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
+a.link-btn, .picked { color: var(--teal-text); }
+.card-fav[aria-pressed="true"] { color: #161a26; }
 </style>
 </head>
 <body>
@@ -411,7 +447,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1939";
+  const APP_VERSION = "2026.12.27-1945";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -477,7 +513,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   const origin = () => (hasPos(state.me) ? state.me : (hasPos(state.profile.home) ? state.profile.home : null));
   function distLabel(q) {
-    if (!hasLoc(q)) return "no address";
+    if (!hasLoc(q)) return "anywhere";
     const o = origin(); if (!o) return "";
     const k = haversineKm(o, tgt(q));
     return k < 1 ? Math.round(k * 1000 / 10) * 10 + " m" : (k < 10 ? k.toFixed(1) : Math.round(k)) + " km";
@@ -774,16 +810,16 @@ details.passed summary::-webkit-details-marker { display: none; }
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
       dots.appendChild(document.createTextNode(n >= need ? " Goal hit this week" : " " + remaining + " to go · " + daysLeftInWeek() + (daysLeftInWeek() === 1 ? " day" : " days") + " left"));
       card.appendChild(dots);
-      if (isWarmup(q)) card.appendChild(el("p", { style: "color:var(--cyan);font-size:12px", text: "Warm-up week: this week doesn't count. Penalties start with the week of " + parseDay(firstJudged(q)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "." }));
-      else if (n < need && remaining > left) card.appendChild(el("p", { style: "color:#ff8a8a;font-size:12px", text: "Out of days this week. Missed sessions cost " + (q.penalty || 0) + " XP each on Monday." }));
+      if (isWarmup(q)) card.appendChild(el("p", { style: "color:var(--teal-text);font-size:12px", text: "Warm-up week: this week doesn't count. Penalties start with the week of " + parseDay(firstJudged(q)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "." }));
+      else if (n < need && remaining > left) card.appendChild(el("p", { style: "color:var(--danger);font-size:12px", text: "Out of days this week. Missed sessions cost " + (q.penalty || 0) + " XP each on Monday." }));
       else if (q.penalty) card.appendChild(el("p", { style: "color:var(--muted);font-size:12px", text: "Each missed session costs " + q.penalty + " XP on Monday." }));
     }
     if (q.note) card.appendChild(el("p", { style: "margin-top:6px", text: q.note }));
     const nLoc = locs(q).length, t = tgt(q);
-    if (!t) card.appendChild(el("div", { class: "addr", text: "No address yet. Tap Edit to add one." }));
+    if (!t) card.appendChild(el("div", { class: "addr", text: "No place set, so you can do this anywhere. Tap Edit to add one." }));
     else if (nLoc > 1) {
       card.appendChild(el("div", { class: "addr", style: "color:var(--text);font-weight:600", text: locLabel(q, t) }));
-      const line = el("div", { class: "addr", text: (shortAddr(t.address) || "Pinned on the map") + " · " + (state.selLoc != null ? "1 of " + nLoc + " stores " : "closest of " + nLoc + " stores ") });
+      const line = el("div", { class: "addr", text: (shortAddr(t.address) || "Pinned on the map") + " · " + (state.selLoc != null ? "1 of " + nLoc + " places " : "closest of " + nLoc + " places ") });
       if (state.selLoc != null) line.appendChild(el("button", { type: "button", class: "link-btn", text: "Go to closest", onclick: () => { state.selLoc = null; render(); } }));
       card.appendChild(line);
     } else card.appendChild(el("div", { class: "addr", text: (t.name ? t.name + " · " : "") + (shortAddr(t.address) || "Pinned on the map") }));
@@ -838,8 +874,6 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!hasPos(state.profile.home)) {
       list.appendChild(el("div", { class: "notice" }, [el("span", { text: "Set your home address so distances and routes work." }), el("button", { type: "button", class: "link-btn strong", text: "Set home", onclick: openSettings })]));
     }
-    const unplaced = state.quests.filter((q) => !hasLoc(q)).length;
-    if (unplaced) list.appendChild(el("div", { class: "notice warn" }, [el("span", { text: unplaced + (unplaced === 1 ? " quest has" : " quests have") + " no address yet. Select one and tap Edit." })]));
     if (!state.quests.length) {
       list.appendChild(el("div", { class: "empty" }, [el("strong", { text: "No quests yet" }), "Tap ADD QUEST to create your first mission. Make the gym a weekly goal so skipping it costs XP."]));
       return;
