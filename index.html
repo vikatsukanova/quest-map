@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-pmN5QMSbmLgPPOlMR5XrpHHanclP1w1DZAQwA+d151k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-AFaqnV5k3LGgRULyFjnQvMhSzDUB6XKpmHNQD2tuZ8Q='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -259,12 +259,16 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fx .tap { font-family: var(--body); font-size: 12px; color: var(--muted); margin-top: 10px; }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .fx .inner, .card, .modal, .modal-box, .fx { animation: none !important; } .sheet, .handle, .tabs, .list, .footer, .card, .pin { transition: none !important; } }
-/* map follows the phone's light/dark setting; the UI stays dark */
+/* map is light by day, dark at night (or per setting); the UI stays dark */
 #map, .leaflet-container { background: #ece9e2; }
-@media (prefers-color-scheme: dark) {
-  .night-tiles { filter: invert(1) hue-rotate(195deg) brightness(.85) contrast(.95) saturate(.55); }
-  #map, .leaflet-container { background: #11151f; }
-}
+.map-night .night-tiles { filter: invert(1) hue-rotate(195deg) brightness(.85) contrast(.95) saturate(.55); }
+.map-night #map, .map-night .leaflet-container { background: #11151f; }
+.row .xp { display: grid; justify-items: end; min-width: 40px; font-family: var(--display); font-weight: 700; font-size: 14px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.row .xp .g { color: var(--gold); }
+.row .xp .l { color: #ff8a8a; font-size: 12px; }
+.row.sel .xp .g { color: #9a6b00; }
+.row.sel .xp .l { color: #c0303a; }
+.row.done .xp { opacity: .45; }
 .stroke { -webkit-text-stroke: 2px #0a0a0a; text-shadow: 0 2px 0 #0a0a0a, 0 0 8px rgba(0,0,0,.55); }
 .hud .goal.risk { color: #ff9a9a; }
 .hud .goal.met { color: var(--gold); }
@@ -437,6 +441,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       <div class="pos-row"><button type="button" class="link-btn strong" id="s-pin">Drop pin on map</button><button type="button" class="link-btn strong" id="s-here">Use my location</button></div>
       <p class="hint">Distances and routes start from home, or from your live location while Track me is on.</p>
     </div>
+    <h4>Map</h4>
+    <div class="field"><div class="seg" id="s-theme"></div><p class="hint" id="s-themeHint"></p></div>
     <h4>Categories</h4>
     <div id="s-cats" class="cat-list"></div>
     <div id="s-catEdit" class="cat-edit" hidden></div>
@@ -516,7 +522,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1117";
+  const APP_VERSION = "2026.12.28-1120";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1039,6 +1045,10 @@ details.passed summary::-webkit-details-marker { display: none; }
       el("span", { class: "badge", style: "--c:" + look(q).color, html: svgIcon(look(q).icon), "aria-hidden": "true" }),
       el("span", { class: "t", text: label }),
       el("span", { class: "d", text: right }),
+      el("span", { class: "xp", "aria-label": "+" + (q.xp || 0) + " XP" + (q.type === "goal" && q.penalty ? ", minus " + q.penalty + " XP per missed session" : "") }, [
+        el("span", { class: "g", text: "+" + (q.xp || 0) }),
+        q.type === "goal" && q.penalty ? el("span", { class: "l", text: "−" + q.penalty }) : null
+      ]),
       el("span", { class: "chk", text: done ? "✓" : (q.id === state.profile.waypoint ? "◆" : "") })
     ]);
   }
@@ -1598,6 +1608,45 @@ details.passed summary::-webkit-details-marker { display: none; }
   });
 
   // ---------- settings ----------
+  // ---------- map theme (day/night) ----------
+  function sunTimes(lat, lng, d) {
+    const rad = Math.PI / 180, jd = d.getTime() / 86400000 + 2440587.5;
+    const n = Math.round(jd - 2451545 + lng / 360), J = n - lng / 360;
+    const M = (357.5291 + 0.98560028 * J) % 360, C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+    const lam = (M + C + 282.9372) % 360, jt = 2451545 + J + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * lam * rad);
+    const dec = Math.asin(Math.sin(lam * rad) * Math.sin(23.4397 * rad));
+    const cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+    if (cw > 1) return { polar: "night" }; if (cw < -1) return { polar: "day" };
+    const w = Math.acos(cw) / rad / 360, ms = (j) => new Date((j - 2440587.5) * 86400000);
+    return { rise: ms(jt - w), set: ms(jt + w) };
+  }
+  const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  function themeInfo() {
+    const mode = state.profile.mapTheme || "auto", now = new Date();
+    if (mode === "light") return { night: false };
+    if (mode === "dark") return { night: true };
+    if (mode === "phone") return { night: !!(darkQuery && darkQuery.matches) };
+    const o = hasPos(state.me) ? state.me : (hasPos(state.profile.home) ? state.profile.home : null);
+    if (!o) { const h = now.getHours(); return { night: h < 7 || h >= 18 }; }
+    const t = sunTimes(o.lat, o.lng, now);
+    if (t.polar) return { night: t.polar === "night" };
+    return { night: now < t.rise || now > t.set, rise: t.rise, set: t.set };
+  }
+  function applyTheme() { document.documentElement.classList.toggle("map-night", themeInfo().night); }
+  function renderTheme() {
+    const box = $("s-theme"); box.innerHTML = "";
+    const cur = state.profile.mapTheme || "auto";
+    [["auto", "Day / night"], ["phone", "Phone"], ["light", "Light"], ["dark", "Dark"]].forEach(([v, label]) =>
+      box.appendChild(el("button", { type: "button", "aria-pressed": String(cur === v), text: label, onclick: () => { state.profile.mapTheme = v; save(); applyTheme(); renderTheme(); } })));
+    const i = themeInfo(), hm = (d) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    $("s-themeHint").textContent = cur === "auto" ? (i.rise ? "Light from sunrise (" + hm(i.rise) + ") to sunset (" + hm(i.set) + "), dark after." : "Light by day, dark at night.")
+      : cur === "phone" ? "Follows your phone's Light/Dark appearance." : cur === "light" ? "Always light." : "Always dark.";
+  }
+  applyTheme();
+  setInterval(applyTheme, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) applyTheme(); });
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", applyTheme);
+
   // ---------- categories editor ----------
   function moveCat(i, d) {
     const a = state.profile.cats, j = i + d; if (j < 0 || j >= a.length) return;
@@ -1675,6 +1724,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
 
   function openSettings() {
+    renderTheme();
     renderCats(); $("s-catEdit").hidden = true;
     const h = state.profile.home;
     $("s-picked").textContent = hasPos(h) ? "✓ Home: " + (shortAddr(h.address) || "pinned on the map") : "";
