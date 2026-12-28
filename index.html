@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#161a26">
+<meta name="theme-color" content="#0e1119">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,24 +16,23 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* Layout: one-screen game UI. Light street map on top, quest log below, two big action buttons pinned at the bottom. Light look with a dark header strip, by choice. */
+/* Layout: one-screen game UI. Light street map on top, dark quest log below, two big action buttons pinned at the bottom. Dark UI over a light map, by choice. */
 :root {
-  --ink: #161a26;
-  --panel: rgba(255, 255, 255, 0.97);
-  --panel-solid: #ffffff;
-  --line: #dcdfe7;
-  --text: #161a26;
-  --muted: #687089;
-  --field: #f3f4f8;
-  --teal-text: #0d8a81;
+  --ink: #0e1119;
+  --panel: rgba(36, 40, 54, 0.95);
+  --panel-solid: #242836;
+  --line: #3a4058;
+  --text: #eef0f6;
+  --muted: #9ba2b8;
+  --teal-text: #3ee0d0;
   --pink: #ff5fa2;
   --pink-deep: #e2478a;
   --cyan: #3ee0d0;
   --gold: #f4c64f;
-  --danger: #d9363e;
+  --danger: #ff6b6b;
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: light;
+  color-scheme: dark;
 }
 html, body { height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -258,41 +257,8 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fx .tap { font-family: var(--body); font-size: 12px; color: var(--muted); margin-top: 10px; }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .fx .inner, .card, .modal, .modal-box, .fx { animation: none !important; } .sheet, .handle, .tabs, .list, .footer, .card, .pin { transition: none !important; } }
-/* ---- light theme ---- */
-body { background: linear-gradient(180deg, var(--ink) 50%, #eef0f4 50%); }
-.app { background: #fff; }
-.topbar { background: var(--ink); color: #eef0f6; border-bottom: 0; }
-.topbar .icon-btn { color: #c9cfdd; }
-.lvl-bar { background: #3a4058; }
+/* light map under the dark UI */
 #map, .leaflet-container { background: #ece9e2; }
-.leaflet-control-attribution { background: rgba(255,255,255,.85) !important; color: var(--muted) !important; }
-.leaflet-control-attribution a { color: #2f6fd6 !important; }
-.pin { box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(22,26,38,.35); }
-.hud .sub { color: #fff; }
-.card { box-shadow: 0 10px 30px rgba(22,26,38,.22); }
-.modes button { background: var(--field); }
-.modes button[aria-pressed="true"] { color: #fff; }
-.banner { box-shadow: 0 6px 20px rgba(22,26,38,.25); }
-.sheet { background: linear-gradient(180deg, #ffffff, #f6f7fa); }
-.expanded .sheet { box-shadow: 0 -10px 30px rgba(22,26,38,.18); }
-.handle::before { background: #c5c9d6; }
-.tab[aria-selected="true"] { color: var(--text); }
-.tab[aria-selected="true"] svg { filter: none; }
-.tab[aria-selected="true"]::after { background: currentColor; }
-.row.sel { background: linear-gradient(90deg, #161a26 0%, #161a26 55%, rgba(22,26,38,.75) 85%, rgba(22,26,38,.2) 100%); color: #fff; }
-.row.sel .d, .row.sel .chk { color: #c9cfdd; }
-.row.sel.done .t { color: #9ba2b8; }
-.badge { box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(22,26,38,.25); }
-.footer { background: #eef0f4; border-top: 1px solid var(--line); }
-.btn { background: #fff; color: var(--text); }
-.btn.primary { color: #fff; }
-.modal { background: rgba(22,26,38,.45); }
-.field input, .field textarea, .seg button, .results button, .res-item, .cat-edit { background: var(--field); }
-.seg button[aria-pressed="true"] { color: #fff; }
-.icon-pick, .cat-edit select { background: #fff; }
-.swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
-a.link-btn, .picked { color: var(--teal-text); }
-.card-fav[aria-pressed="true"] { color: #161a26; }
 </style>
 </head>
 <body>
@@ -447,7 +413,7 @@ a.link-btn, .picked { color: var(--teal-text); }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1945";
+  const APP_VERSION = "2026.12.27-1946";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
