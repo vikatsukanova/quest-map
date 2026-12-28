@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-hCxym8cRYMQCwOESpqPhrRvhISlmjBfHP6WzIbTxcjM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-smBXSu09CL4n6b3ZGNJZzKV5DtzsDO1n2ZB6EoZDHlA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -355,6 +355,19 @@ details.passed summary::-webkit-details-marker { display: none; }
 .ibtn.star.on svg{fill:var(--gold)}
 .ibtn.del{color:var(--danger)}
 .ibtn.go{color:var(--teal-text)}
+.cat-edit input{width:100%;background:#0e1119;border:1px solid var(--line);color:var(--text);padding:10px 12px;font:16px var(--body);border-radius:0}
+.card{max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.card.min{overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 12px;border:1px solid var(--line);background:#0e1119;color:var(--text);font-size:14px;border-radius:999px}
+.chip[aria-pressed="true"]{background:var(--teal-text);border-color:var(--teal-text);color:#0e1119;font-weight:600}
+.chip.add{color:var(--muted);border-style:dashed}
+.ibtn.on{border-color:var(--teal-text);color:var(--teal-text)}
+.invite-pick{margin-top:10px;display:grid;gap:6px;padding:10px;background:#0e1119;border:1px solid var(--line)}
+.ip-h{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ip-btn{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 10px;background:#1b2030;border:1px solid var(--line);color:var(--text);text-decoration:none}
+.ip-btn .n{font-weight:600}
+.ip-btn small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -424,6 +437,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="field"><span>Category</span><div class="seg" id="q-cat"></div></div>
     <div class="field"><span>Icon &amp; colour <button type="button" class="link-btn" id="q-lookReset" hidden>Use category style</button></span><div class="look-pick" id="q-look"></div></div>
     <div class="field"><span id="xpLabel">XP reward</span><div class="seg" id="q-xp"></div></div>
+    <div class="field"><span>Invite friends</span><div class="chips" id="q-friends"></div><div id="q-friendEdit" class="cat-edit" hidden></div></div>
     <label class="field"><span>Briefing (optional)</span><textarea id="q-note" maxlength="160" placeholder="What does mission success look like?"></textarea></label>
     <div class="field"><span>Locations</span>
       <div class="addr-row"><input id="q-addr" placeholder="Store name or address" autocomplete="off"><button type="button" class="btn sm" id="q-search">Search</button></div>
@@ -453,6 +467,10 @@ details.passed summary::-webkit-details-marker { display: none; }
     </div>
     <h4>Map</h4>
     <div class="field"><div class="seg" id="s-theme"></div><p class="hint" id="s-themeHint"></p></div>
+    <h4>Friends</h4>
+    <p class="hint">Save friends here, then pick who to invite on each quest. Numbers stay on this phone.</p>
+    <div id="s-friends" class="cat-list"></div>
+    <div id="s-friendEdit" class="cat-edit" hidden></div>
     <h4>Categories</h4>
     <div id="s-cats" class="cat-list"></div>
     <div id="s-catEdit" class="cat-edit" hidden></div>
@@ -569,7 +587,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1332";
+  const APP_VERSION = "2026.12.28-1344";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -876,10 +894,88 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (t) msg += "\n📍 https://maps.apple.com/?ll=" + t.lat.toFixed(5) + "," + t.lng.toFixed(5) + "&q=" + encodeURIComponent(place || q.title);
     return msg;
   }
-  async function invite(q) {
+  async function shareInvite(q) {
     const text = inviteText(q);
     if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} return; }
     location.href = "sms:&body=" + encodeURIComponent(text);
+  }
+  const friendsList = () => (Array.isArray(state.profile.friends) ? state.profile.friends : []);
+  const questFriends = (q) => (Array.isArray(q.friends) ? q.friends : []).map((id) => friendsList().find((f) => f.id === id)).filter(Boolean);
+  const telOf = (f) => String(f.phone || "").replace(/[^\d+]/g, "");
+  const waOf = (f) => { const d = telOf(f).replace(/\D/g, ""); return d.length === 10 && !telOf(f).startsWith("+") ? "1" + d : d; };
+  function friendLink(f, q) {
+    const text = "Hey " + f.name + "! " + inviteText(q);
+    if (f.via === "wa") return "https://wa.me/" + waOf(f) + "?text=" + encodeURIComponent(text);
+    return "sms:" + telOf(f) + "&body=" + encodeURIComponent(text);
+  }
+  function groupSmsLink(fs, q) { return "sms:/open?addresses=" + fs.map((f) => encodeURIComponent(telOf(f))).join(",") + "&body=" + encodeURIComponent(inviteText(q)); }
+  function invite(q) {
+    if (!questFriends(q).length) { shareInvite(q); return; }
+    state.invitePick = state.invitePick === q.id ? null : q.id; renderCard();
+  }
+  function invitePanel(q) {
+    const fs = questFriends(q), box = el("div", { class: "invite-pick" });
+    box.appendChild(el("div", { class: "ip-h", text: "Invite" }));
+    const close = () => { state.invitePick = null; setTimeout(renderCard, 300); };
+    fs.forEach((f) => box.appendChild(el("a", { class: "ip-btn", href: friendLink(f, q), target: f.via === "wa" ? "_blank" : null, rel: "noopener", onclick: close }, [
+      el("span", { class: "n", text: f.name }), el("small", { text: f.via === "wa" ? "WhatsApp" : "Messages" })])));
+    const sms = fs.filter((f) => f.via !== "wa" && telOf(f));
+    if (sms.length > 1) box.appendChild(el("a", { class: "ip-btn", href: groupSmsLink(sms, q), onclick: close }, [el("span", { class: "n", text: "Group text" }), el("small", { text: sms.map((f) => f.name).join(", ") })]));
+    box.appendChild(el("button", { type: "button", class: "link-btn", text: "Someone else…", onclick: () => { close(); shareInvite(q); } }));
+    return box;
+  }
+  function friendEditor(box, f, onDone) {
+    box.hidden = false; box.innerHTML = "";
+    const d = f ? { ...f } : { name: "", phone: "", via: "sms" };
+    const name = el("input", { placeholder: "Name", maxlength: "24", value: d.name, autocomplete: "off" });
+    const phone = el("input", { placeholder: "Phone, e.g. +1 514 555 0123", type: "tel", maxlength: "24", value: d.phone, autocomplete: "off" });
+    const seg = el("div", { class: "seg" });
+    const drawSeg = () => { seg.innerHTML = ""; [["sms", "Messages"], ["wa", "WhatsApp"]].forEach(([v, l]) => seg.appendChild(el("button", { type: "button", "aria-pressed": String(d.via === v), text: l, onclick: () => { d.via = v; drawSeg(); } }))); };
+    drawSeg();
+    const err = el("p", { class: "err" });
+    box.appendChild(el("strong", { text: f ? "Edit friend" : "New friend" }));
+    box.append(name, phone, seg, err);
+    const row = el("div", { class: "pos-row" });
+    row.appendChild(el("button", { type: "button", class: "btn sm primary", text: f ? "Save" : "Add", onclick: () => {
+      const n = name.value.trim(), ph = phone.value.trim();
+      if (!n) { err.textContent = "Add a name."; name.focus(); return; }
+      if (!/\d{6,}/.test(ph.replace(/\D/g, ""))) { err.textContent = "Add their phone number."; phone.focus(); return; }
+      if (!Array.isArray(state.profile.friends)) state.profile.friends = [];
+      let id = f && f.id;
+      if (f) Object.assign(state.profile.friends.find((x) => x.id === f.id) || {}, { name: n, phone: ph, via: d.via });
+      else { id = "f" + Date.now().toString(36); state.profile.friends.push({ id, name: n, phone: ph, via: d.via }); }
+      save(); box.hidden = true; box.innerHTML = ""; onDone(id);
+    } }));
+    row.appendChild(el("button", { type: "button", class: "link-btn", text: "Cancel", onclick: () => { box.hidden = true; box.innerHTML = ""; } }));
+    if (f) {
+      let armed = false;
+      const del = el("button", { type: "button", class: "link-btn danger", text: "Delete", onclick: () => {
+        if (!armed) { armed = true; del.textContent = "Tap again to delete"; return; }
+        state.profile.friends = friendsList().filter((x) => x.id !== f.id);
+        state.quests.forEach((q) => { if (Array.isArray(q.friends)) { q.friends = q.friends.filter((x) => x !== f.id); if (!q.friends.length) delete q.friends; } });
+        save(); box.hidden = true; box.innerHTML = ""; onDone(null);
+      } });
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+    setTimeout(() => { try { (f ? phone : name).focus(); } catch (e) {} }, 30);
+  }
+  function renderFriends() {
+    const box = $("s-friends"); box.innerHTML = "";
+    friendsList().forEach((f) => box.appendChild(el("div", { class: "cat-row" }, [
+      el("span", { class: "n", text: f.name }),
+      el("small", { text: (f.via === "wa" ? "WhatsApp · " : "Messages · ") + f.phone }),
+      el("button", { type: "button", class: "link-btn strong", text: "Edit", onclick: () => friendEditor($("s-friendEdit"), f, () => { renderFriends(); render(); }) })
+    ])));
+    box.appendChild(el("div", { class: "pos-row" }, [el("button", { type: "button", class: "btn sm", text: "+ Add friend", onclick: () => friendEditor($("s-friendEdit"), null, () => renderFriends()) })]));
+  }
+  function renderFormFriends() {
+    const box = $("q-friends"); box.innerHTML = "";
+    friendsList().forEach((f) => {
+      const on = draft.friends.includes(f.id);
+      box.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(on), text: (on ? "✓ " : "") + f.name, onclick: () => { draft.friends = on ? draft.friends.filter((x) => x !== f.id) : [...draft.friends, f.id]; renderFormFriends(); } }));
+    });
+    box.appendChild(el("button", { type: "button", class: "chip add", text: "+ New friend", onclick: () => friendEditor($("q-friendEdit"), null, (id) => { if (id) draft.friends.push(id); renderFormFriends(); }) }));
   }
   const shortAddr = (a) => String(a || "").split(",").slice(0, 3).join(",").trim();
 
@@ -1074,7 +1170,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
       if (q.type !== "goal" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay", onclick: () => { q.done = false; save(); render(); } }));
       const icons = el("div", { class: "card-icons" });
-      icons.appendChild(el("button", { type: "button", class: "ibtn", "aria-label": "Invite a friend", title: "Invite a friend", html: svgIcon("friends"), onclick: () => invite(q) }));
+      const qf = questFriends(q);
+      icons.appendChild(el("button", { type: "button", class: "ibtn" + (state.invitePick === q.id ? " on" : ""), "aria-label": qf.length ? "Invite " + qf.map((f) => f.name).join(", ") : "Invite a friend", title: "Invite", html: svgIcon("friends"), onclick: () => invite(q) }));
       if (hasLoc(q)) icons.appendChild(el("a", { class: "ibtn go", href: directionsUrl(q), target: "_blank", rel: "noopener", "aria-label": "Directions in Maps", title: "Directions", html: svgIcon("nav") }));
       icons.appendChild(el("button", { type: "button", class: "ibtn star" + (isFav ? " on" : ""), "aria-pressed": String(isFav), "aria-label": isFav ? "Remove from faves" : "Add to faves", title: isFav ? "Remove from faves" : "Add to faves", html: svgIcon("fav"), onclick: () => toggleFav(q, t0) }));
       icons.appendChild(el("button", { type: "button", class: "ibtn", "aria-label": "Edit quest", title: "Edit", html: svgIcon("pencil"), onclick: () => openForm(q, locs(q).length > 1) }));
@@ -1082,6 +1179,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(icons);
     }
     card.appendChild(actions);
+    if (state.invitePick === q.id && !state.confirmDelete) card.appendChild(invitePanel(q));
     fitTitle(card.querySelector("h2"));
     clampCard();
   }
@@ -1196,7 +1294,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- actions ----------
   function select(id, pan, li) {
-    state.selected = id; state.selLoc = li == null ? null : li; state.confirmDelete = false; state.cardHidden = false; render();
+    state.selected = id; state.invitePick = null; state.selLoc = li == null ? null : li; state.confirmDelete = false; state.cardHidden = false; render();
     const q = state.quests.find((x) => x.id === id);
     if (pan && q && hasLoc(q)) { const t = tgt(q); map.panTo([t.lat, t.lng], { animate: true, duration: 0.6, easeLinearity: 0.2 }); }
   }
@@ -1624,15 +1722,15 @@ details.passed summary::-webkit-details-marker { display: none; }
     syncCats();
     $("q-err").textContent = ""; $("q-results").innerHTML = ""; $("q-addr").value = "";
     if (q) {
-      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, color: q.color || null, icon: q.icon || null, locs: locs(q).map((p) => ({ ...p })) });
+      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, color: q.color || null, icon: q.icon || null, friends: (q.friends || []).slice(), locs: locs(q).map((p) => ({ ...p })) });
       $("q-title").value = q.title; $("q-note").value = q.note || "";
       $("formTitle").textContent = "Edit quest"; $("q-save").textContent = "Save";
     } else {
-      Object.assign(draft, { id: null, type: "errand", cat: CATS.errand ? "errand" : catIds()[0], xp: 100, perWeek: 3, penalty: 100, color: null, icon: null, locs: [] });
+      Object.assign(draft, { id: null, type: "errand", cat: CATS.errand ? "errand" : catIds()[0], xp: 100, perWeek: 3, penalty: 100, color: null, icon: null, friends: [], locs: [] });
       $("q-title").value = ""; $("q-note").value = "";
       $("formTitle").textContent = "New quest"; $("q-save").textContent = "Start quest";
     }
-    renderPicked();
+    renderPicked(); renderFormFriends(); $("q-friendEdit").hidden = true;
     buildSegs(); $("modal").hidden = false;
     if (!q) setTimeout(() => { try { $("q-title").focus(); } catch (e) {} }, 50);
     if (toLocations) setTimeout(() => { try { $("q-addr").scrollIntoView({ block: "center" }); } catch (e) {} }, 60);
@@ -1654,6 +1752,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!title) { $("q-err").textContent = "Give the quest a name first."; $("q-title").focus(); return; }
     const fields = { title, type: draft.type, cat: draft.cat, note: $("q-note").value.trim(), xp: draft.xp };
     if (draft.color) fields.color = draft.color; if (draft.icon) fields.icon = draft.icon;
+    const fids = draft.friends.filter((id) => friendsList().some((f) => f.id === id)); if (fids.length) fields.friends = fids;
     fields.locations = draft.locs.map((p) => ({ lat: p.lat, lng: p.lng, address: p.address || "", name: p.name || "", area: p.area || "", ...(p.fav ? { fav: true } : {}) }));
     if (draft.type === "goal") Object.assign(fields, { perWeek: draft.perWeek, penalty: draft.penalty });
     let q;
@@ -1661,7 +1760,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       q = state.quests.find((x) => x.id === draft.id);
       const wasGoal = q.type === "goal";
       Object.assign(q, fields);
-      if (!draft.color) delete q.color; if (!draft.icon) delete q.icon;
+      if (!draft.color) delete q.color; if (!draft.icon) delete q.icon; if (!fields.friends) delete q.friends;
       delete q.lat; delete q.lng; delete q.address;
       if (q.type === "goal" && !wasGoal) { q.log = []; q.created = Date.now(); delete q.settledThrough; }
       if (q.type !== "goal" && q.done === undefined) q.done = false;
@@ -1793,7 +1892,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
 
   function openSettings() {
-    renderTheme();
+    renderTheme(); renderFriends(); $("s-friendEdit").hidden = true;
     renderCats(); $("s-catEdit").hidden = true;
     const h = state.profile.home;
     $("s-picked").textContent = hasPos(h) ? "✓ Home: " + (shortAddr(h.address) || "pinned on the map") : "";
@@ -1823,6 +1922,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     try { data = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { $("s-err").textContent = "That code isn't a valid backup. Copy the whole code and try again."; return; }
     if (data && Array.isArray(data.quests)) data.quests = data.quests.filter((q) => q && typeof q === "object" && typeof q.title === "string").map((q) => { if (q.color && !/^#[0-9a-f]{3,8}$/i.test(q.color)) delete q.color; if (q.icon && !ICONS[q.icon]) delete q.icon; return q; });
     if (data && data.profile && typeof data.profile !== "object") data.profile = {};
+    if (data && data.profile && data.profile.friends) data.profile.friends = (Array.isArray(data.profile.friends) ? data.profile.friends : []).filter((f) => f && typeof f === "object").map((f) => ({ id: String(f.id), name: String(f.name || "Friend").slice(0, 24), phone: String(f.phone || "").slice(0, 24), via: f.via === "wa" ? "wa" : "sms" }));
     if (!data || !Array.isArray(data.quests)) { $("s-err").textContent = "That code isn't a valid backup."; return; }
     if (!restoreArmed) { restoreArmed = true; $("s-restore").textContent = "Replace my data"; $("s-restoreMsg").textContent = "This replaces everything on this device. Tap again to confirm."; return; }
     state.quests = data.quests; state.profile = { xp: 0, home: null, waypoint: null, ...(data.profile || {}) }; syncCats(); renderTabs();
