@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-b37Ij7DRmadPFGysfsMbCYcetbfOgVFfu3EDJ3R1gRw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-UrK76v5WljWYg/CLpYpFAd0mirHrRD8I6rhFDHo9D4Y='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -346,6 +346,8 @@ details.passed summary::-webkit-details-marker { display: none; }
 .look-pick{display:grid;gap:10px}
 .field > span .link-btn{float:right;font-size:12px;text-transform:none;letter-spacing:0}
 .icons{gap:6px}.icon-pick{width:36px;height:36px}
+.fav-pill{display:block;width:100%;margin:10px 0 2px;padding:8px 10px;background:transparent;border:1px solid rgba(244,198,79,.55);color:var(--gold);font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.04em;text-transform:uppercase;text-align:center}
+.fav-pill.on{background:var(--gold);border-color:var(--gold);color:#1a1405}
 </style>
 </head>
 <body>
@@ -558,7 +560,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1123";
+  const APP_VERSION = "2026.12.28-1125";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -602,6 +604,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   const samePos = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lng - b.lng) < 1e-6;
   function toggleFav(q, p) {
+    if (!p) { if (q.fav) delete q.fav; else q.fav = true; save(); render(); return; }
     if (!Array.isArray(q.locations) || !q.locations.length) { q.locations = locs(q).map((x) => ({ ...x })); delete q.lat; delete q.lng; delete q.address; }
     const x = q.locations.find((l) => samePos(l, p)); if (!x) return;
     if (x.fav) delete x.fav; else x.fav = true;
@@ -1042,7 +1045,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Yes, abandon", onclick: abandon }));
       actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Keep it", onclick: () => { state.confirmDelete = false; renderCard(); } }));
     } else {
-      if (t0) actions.appendChild(el("button", { type: "button", class: "link-btn fav-link" + (t0.fav ? " on" : ""), "aria-pressed": String(!!t0.fav), text: t0.fav ? "★ Faved" : "☆ Fave", onclick: () => toggleFav(q, t0) }));
+      const isFav = t0 ? !!t0.fav : !!q.fav;
+      card.appendChild(el("button", { type: "button", class: "fav-pill" + (isFav ? " on" : ""), "aria-pressed": String(isFav), text: isFav ? "★ In your faves" : "☆ Add to faves", onclick: () => toggleFav(q, t0) }));
       actions.appendChild(el("button", { type: "button", class: "link-btn strong", text: locs(q).length > 1 ? "Edit / add locations" : "Edit", onclick: () => openForm(q, locs(q).length > 1) }));
       if (hasLoc(q)) actions.appendChild(el("a", { class: "link-btn", href: directionsUrl(q), target: "_blank", rel: "noopener", text: "Directions" }));
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
@@ -1138,12 +1142,13 @@ details.passed summary::-webkit-details-marker { display: none; }
     const o = origin(), dist = (p) => (o && p ? haversineKm(o, p) : 999);
     const favs = [];
     state.quests.forEach((q) => locs(q).forEach((p, i) => { if (p.fav && (q.type === "goal" || !q.done)) favs.push({ q, i, d: dist(p) }); }));
+    state.quests.forEach((q) => { if (q.fav && !locs(q).length && (q.type === "goal" || !q.done)) favs.push({ q, i: null, d: 1000 }); });
     favs.sort((a, b) => a.d - b.d);
     const g = el("div", { class: "group" });
-    const h = el("h3", { text: "Faves" }); if (favs.length) h.appendChild(el("small", { text: favs.length + (favs.length === 1 ? " PLACE" : " PLACES") }));
+    const h = el("h3", { text: "Faves" }); if (favs.length) h.appendChild(el("small", { text: favs.length + (favs.length === 1 ? " FAVE" : " FAVES") }));
     g.appendChild(h);
     if (favs.length) favs.forEach((x) => g.appendChild(row(x.q, x.i)));
-    else g.appendChild(el("p", { class: "hint", style: "padding:4px 2px 8px", text: "Nothing starred yet. Tap a place on the map or in another tab, then tap ☆ on its card. Your home gym is a good first one." }));
+    else g.appendChild(el("p", { class: "hint", style: "padding:4px 2px 8px", text: "Nothing here yet. Open any quest and tap ☆ Add to faves on its card. Your home gym is a good first one." }));
     list.appendChild(g);
 
   }
