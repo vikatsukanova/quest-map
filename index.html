@@ -181,6 +181,7 @@ a.link-btn { color: var(--cyan); }
 .subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 0 2px; padding: 0 2px; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .sub-edit { background: none; border: 1px solid var(--line); color: var(--text); font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; margin-left: auto; }
 .subhead small { margin-left: auto; }
+.subhead { border-top: 1px solid var(--line); padding-top: 10px; }
 .subhead small { font-family: var(--body); font-size: 10px; font-weight: 500; letter-spacing: .08em; }
 .badge { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 13px; background: var(--c); color: #14101a; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
 .notice { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: rgba(62,224,208,.08); border: 1px solid rgba(62,224,208,.4); padding: 10px 12px; margin-top: 10px; font-size: 13px; }
@@ -235,6 +236,9 @@ details.passed summary::-webkit-details-marker { display: none; }
 .icon-pick[aria-pressed="true"] { color: var(--c); border-color: var(--c); }
 .cat-edit select { background: #0e1119; color: var(--text); border: 1px solid var(--line); padding: 8px; font: inherit; }
 .loc-row { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.loc-btns { display: flex; gap: 12px; flex: none; }
+.loc-edit { display: grid; gap: 6px; padding: 8px 0; }
+.name-input { flex: 1; min-width: 0; }
 .loc-row span { min-width: 0; overflow-wrap: anywhere; }
 .res-item { display: flex; gap: 10px; align-items: flex-start; background: #161a26; border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .res-item input { margin-top: 2px; accent-color: var(--pink); width: 16px; height: 16px; flex: none; }
@@ -405,7 +409,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1920";
+  const APP_VERSION = "2026.12.27-1924";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -759,7 +763,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const line = el("div", { class: "addr", text: (shortAddr(t.address) || "Pinned on the map") + " · " + (state.selLoc != null ? "1 of " + nLoc + " stores " : "closest of " + nLoc + " stores ") });
       if (state.selLoc != null) line.appendChild(el("button", { type: "button", class: "link-btn", text: "Go to closest", onclick: () => { state.selLoc = null; render(); } }));
       card.appendChild(line);
-    } else card.appendChild(el("div", { class: "addr", text: shortAddr(t.address) || "Pinned on the map" }));
+    } else card.appendChild(el("div", { class: "addr", text: (t.name ? t.name + " · " : "") + (shortAddr(t.address) || "Pinned on the map") }));
     const actions = el("div", { class: "card-actions" });
     if (state.confirmDelete) {
       actions.appendChild(el("span", { style: "font-size:12px", text: "Abandon this quest?" }));
@@ -829,7 +833,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const h = el("h3", { text: TYPES[t] });
       if (t === "goal") h.appendChild(el("small", { text: "WEEK ENDS SUNDAY · " + daysLeftInWeek() + (daysLeftInWeek() === 1 ? " DAY" : " DAYS") + " LEFT" }));
       g.appendChild(h);
-      items.forEach((q) => {
+      items.sort((a, b) => (locs(a).length > 1) - (locs(b).length > 1)).forEach((q) => {
         const all = locs(q);
         if (all.length < 2) { g.appendChild(row(q)); return; }
         // one row per store, closest first
@@ -951,7 +955,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   }
   function stopPlacing() {
     const p = state.placing; state.placing = null; $("mapWrap").classList.remove("placing"); $("banner").hidden = true;
-    if (p && p.kind === "form") $("modal").hidden = false;
+    if (p && p.kind === "form") { $("modal").hidden = false; setTimeout(() => { const n = document.querySelector(".name-input"); if (n) n.focus(); }, 60); }
     if (p && p.kind === "home") $("settings").hidden = false;
     render();
   }
@@ -960,7 +964,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const pos = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
     const p = state.placing;
     let formLoc = null;
-    if (p.kind === "form") { formLoc = { ...pos, address: "" }; draft.locs.push(formLoc); renderPicked(); }
+    if (p.kind === "form") { formLoc = { ...pos, address: "", editing: true }; draft.locs.push(formLoc); renderPicked(); }
     if (p.kind === "home") { state.profile.home = { ...pos, address: "" }; save(); $("s-picked").textContent = "Home pinned. Looking up the address…"; }
     stopPlacing();
     const addr = await reverse(pos);
@@ -1053,12 +1057,31 @@ details.passed summary::-webkit-details-marker { display: none; }
   const near = (a, b) => haversineKm(a, b) < 0.04;
   function addLoc(p) { if (!draft.locs.some((x) => near(x, p))) draft.locs.push({ lat: p.lat, lng: p.lng, address: p.address || "", name: p.name || "", area: p.area || "" }); renderPicked(); }
   function renderPicked() {
-    const box = $("q-picked"); box.innerHTML = "";
+    const box = $("q-picked");
+    const act = document.activeElement, focusI = act && act.dataset && act.dataset.nameI, caret = focusI != null ? act.selectionStart : 0;
+    box.innerHTML = "";
     if (draft.locs.length > 1) box.appendChild(el("p", { class: "hint", text: draft.locs.length + " locations on the map. Routes go to the closest one." }));
-    draft.locs.forEach((p, i) => box.appendChild(el("div", { class: "loc-row" }, [
-      el("span", { text: (p.fav ? "★ " : "✓ ") + (p.name || p.area ? locLabel({ title: "" }, p) + " · " : "") + (shortAddr(p.address) || "Pinned on the map") }),
-      el("button", { type: "button", class: "link-btn danger", text: "Remove", onclick: () => { draft.locs.splice(i, 1); renderPicked(); } })
-    ])));
+    draft.locs.forEach((p, i) => {
+      if (p.editing) {
+        const inp = el("input", { class: "name-input", placeholder: "Place name, e.g. Mont Tremblant", maxlength: "60", value: p.name || "", "data-name-i": String(i), enterkeyhint: "done" });
+        const finish = () => { p.name = inp.value.trim(); p.editing = false; renderPicked(); };
+        inp.addEventListener("input", () => { p.name = inp.value.trim(); });
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); finish(); } });
+        box.appendChild(el("div", { class: "loc-edit" }, [
+          el("span", { class: "hint", text: shortAddr(p.address) || "Pinned on the map" }),
+          el("div", { class: "addr-row" }, [inp, el("button", { type: "button", class: "btn sm", text: "Done", onclick: finish })])
+        ]));
+        if (String(i) === focusI) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (e) {} }
+        return;
+      }
+      box.appendChild(el("div", { class: "loc-row" }, [
+        el("span", { text: (p.fav ? "★ " : "✓ ") + (p.name || p.area ? locLabel({ title: "" }, p) + " · " : "") + (shortAddr(p.address) || "Pinned on the map") }),
+        el("span", { class: "loc-btns" }, [
+          el("button", { type: "button", class: "link-btn strong", text: p.name ? "Rename" : "Name it", onclick: () => { p.editing = true; renderPicked(); const n = box.querySelector('[data-name-i="' + i + '"]'); if (n) n.focus(); } }),
+          el("button", { type: "button", class: "link-btn danger", text: "Remove", onclick: () => { draft.locs.splice(i, 1); renderPicked(); } })
+        ])
+      ]));
+    });
   }
   async function runQuestSearch() {
     const q = $("q-addr").value.trim(); if (!q) return;
@@ -1128,7 +1151,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   $("q-pin").addEventListener("click", () => startPlacing({ kind: "form" }));
   $("q-here").addEventListener("click", async () => {
     $("q-picked").textContent = "Locating…";
-    try { const p = await getLocation(); const loc = { ...p, address: "" }; draft.locs.push(loc); renderPicked(); reverse(p).then((a) => { loc.address = a; renderPicked(); }); }
+    try { const p = await getLocation(); const loc = { ...p, address: "", editing: true }; draft.locs.push(loc); renderPicked(); const ni = document.querySelector(".name-input"); if (ni) ni.focus(); reverse(p).then((a) => { loc.address = a; renderPicked(); }); }
     catch (e) { renderPicked(); $("q-err").textContent = "Location is off for this site. Search an address or drop a pin instead."; }
   });
   $("btnAdd").addEventListener("click", () => openForm(null));
