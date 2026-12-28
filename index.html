@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-eL9NhS+LayKWdG5WlrOMtE1LbG6nayRmbCzFAjq8l54='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-hCxym8cRYMQCwOESpqPhrRvhISlmjBfHP6WzIbTxcjM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -569,7 +569,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1131";
+  const APP_VERSION = "2026.12.28-1332";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -865,6 +865,22 @@ details.passed summary::-webkit-details-marker { display: none; }
     const parts = String(p.address || "").split(",").map((x) => x.trim());
     return parts.length > 2 && parts[0] && !/^\d/.test(parts[0]) && /^\d/.test(parts[1]) ? parts[0] : "";
   }
+  function inviteText(q) {
+    const t = tgt(q), full = placeName(q, t), cut = full.indexOf(" - "), place = cut > 0 ? full.slice(0, cut) : full;
+    const at = place ? " at " + place : "", c = look(q).icon;
+    let msg;
+    if (/gym|sport|run|swim|yoga|bike/.test(c)) msg = "Wanna come work out with me" + at + " today? 💪";
+    else if (/cafe/.test(c)) msg = "Wanna grab a coffee" + at + "? ☕";
+    else if (/food|wine|cake/.test(c)) msg = "Wanna grab a bite" + at + "?";
+    else msg = "Today's quest: " + q.title + at + ". Wanna join me? 🙌";
+    if (t) msg += "\n📍 https://maps.apple.com/?ll=" + t.lat.toFixed(5) + "," + t.lng.toFixed(5) + "&q=" + encodeURIComponent(place || q.title);
+    return msg;
+  }
+  async function invite(q) {
+    const text = inviteText(q);
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} return; }
+    location.href = "sms:&body=" + encodeURIComponent(text);
+  }
   const shortAddr = (a) => String(a || "").split(",").slice(0, 3).join(",").trim();
 
   function wireSearch(inputId, btnId, resultsId, onPick, errId) {
@@ -1058,6 +1074,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       if (q.type === "goal" && doneToday(q)) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Undo today", onclick: () => undoToday(q) }));
       if (q.type !== "goal" && q.done) actions.appendChild(el("button", { type: "button", class: "link-btn", text: "Replay", onclick: () => { q.done = false; save(); render(); } }));
       const icons = el("div", { class: "card-icons" });
+      icons.appendChild(el("button", { type: "button", class: "ibtn", "aria-label": "Invite a friend", title: "Invite a friend", html: svgIcon("friends"), onclick: () => invite(q) }));
       if (hasLoc(q)) icons.appendChild(el("a", { class: "ibtn go", href: directionsUrl(q), target: "_blank", rel: "noopener", "aria-label": "Directions in Maps", title: "Directions", html: svgIcon("nav") }));
       icons.appendChild(el("button", { type: "button", class: "ibtn star" + (isFav ? " on" : ""), "aria-pressed": String(isFav), "aria-label": isFav ? "Remove from faves" : "Add to faves", title: isFav ? "Remove from faves" : "Add to faves", html: svgIcon("fav"), onclick: () => toggleFav(q, t0) }));
       icons.appendChild(el("button", { type: "button", class: "ibtn", "aria-label": "Edit quest", title: "Edit", html: svgIcon("pencil"), onclick: () => openForm(q, locs(q).length > 1) }));
