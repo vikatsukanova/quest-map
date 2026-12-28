@@ -274,6 +274,24 @@ details.passed summary::-webkit-details-marker { display: none; }
 .modes { flex-wrap: nowrap; }
 .modes button { flex: 1 1 0; min-width: 0; padding: 5px 0; font-size: 13px; letter-spacing: .03em; }
 .hud .goal { font-size: 17px; }
+.card-head { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.card.dragging { cursor: grabbing; box-shadow: 0 16px 40px rgba(0,0,0,.55); transition: none; }
+.card.dragging .card-head { cursor: grabbing; }
+.card-title { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.card-title .peek { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.card-min { background: none; border: 0; color: var(--muted); padding: 2px 4px; align-self: flex-start; display: grid; place-items: center; }
+.card-min svg { width: 20px; height: 20px; }
+.card-min:hover, .card-min:focus-visible { color: var(--text); }
+.card-head .card-x { margin-left: 0; }
+.card.min { padding-bottom: 10px; }
+.card.min > :not(.card-head) { display: none; }
+.card { z-index: 1001; }
+.card.min { width: auto; min-width: 0; max-width: calc(100% - 24px); }
+.card.min h2 { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-head { gap: 8px; }
+.card h2 { font-size: 21px; }
+.card-fav { padding: 4px 7px; font-size: 16px; }
+.card-head .card-x { padding: 0 0 4px 2px; }
 </style>
 </head>
 <body>
@@ -428,7 +446,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-2008";
+  const APP_VERSION = "2026.12.27-2012";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -796,16 +814,67 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (w[1] && (out + " " + w[1]).length <= 9) out += " " + w[1];
     return out.slice(0, 9);
   }
+  // ---------- draggable card ----------
+  let cardPos = null;
+  try { cardPos = JSON.parse(localStorage.getItem("questmap-cardpos") || "null"); state.cardMin = localStorage.getItem("questmap-cardmin") === "1"; } catch (e) {}
+  function clampCard() {
+    const card = $("card"), wrap = $("mapWrap");
+    if (!cardPos || card.hidden) return;
+    const maxX = Math.max(0, wrap.clientWidth - card.offsetWidth), maxY = Math.max(0, wrap.clientHeight - Math.min(card.offsetHeight, 56));
+    const x = Math.min(Math.max(0, cardPos.x * wrap.clientWidth), maxX), y = Math.min(Math.max(0, cardPos.y * wrap.clientHeight), maxY);
+    card.style.left = x + "px"; card.style.top = y + "px";
+  }
+  (function wireCardDrag() {
+    const card = $("card");
+    let d = null;
+    card.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest(".card-head") || e.target.closest("button")) return;
+      d = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: card.offsetLeft, y: card.offsetTop, moved: false };
+      card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener("pointermove", (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) < 6) return;
+      if (!d.moved) { d.moved = true; card.classList.add("dragging"); }
+      const wrap = $("mapWrap");
+      const x = Math.min(Math.max(0, d.x + dx), Math.max(0, wrap.clientWidth - card.offsetWidth));
+      const y = Math.min(Math.max(0, d.y + dy), Math.max(0, wrap.clientHeight - 56));
+      card.style.left = x + "px"; card.style.top = y + "px";
+    });
+    const end = (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const moved = d.moved; d = null; card.classList.remove("dragging");
+      if (!moved) return;
+      const wrap = $("mapWrap");
+      cardPos = { x: card.offsetLeft / wrap.clientWidth, y: card.offsetTop / wrap.clientHeight };
+      try { localStorage.setItem("questmap-cardpos", JSON.stringify(cardPos)); } catch (err) {}
+    };
+    card.addEventListener("pointerup", end); card.addEventListener("pointercancel", end);
+    // double-tap the header to snap it back to the corner
+    card.addEventListener("dblclick", (e) => {
+      if (!e.target.closest(".card-head") || e.target.closest("button")) return;
+      cardPos = null; card.style.left = ""; card.style.top = "";
+      try { localStorage.removeItem("questmap-cardpos"); } catch (err) {}
+    });
+    new ResizeObserver(() => clampCard()).observe($("mapWrap"));
+  })();
   function renderCard() {
     const card = $("card");
     const q = state.quests.find((x) => x.id === state.selected);
     if (!q || state.placing || state.cardHidden) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = "";
+    card.classList.toggle("min", !!state.cardMin);
     const t0 = tgt(q), place = placeName(q, t0);
-    card.appendChild(el("div", { class: "card-head" }, [
+    const r0 = hasLoc(q) && origin() ? routeFor(q) : null;
+    const peek = q.type === "goal" ? weekCount(q) + "/" + (q.perWeek || 1) + " this week" : (r0 && r0.dur ? fmtDur(r0.dur) + " · " + fmtDist(r0.dist) : (distLabel(q) || ""));
+    card.appendChild(el("div", { class: "card-head", title: "Drag to move" }, [
       el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
-      el("h2", { text: place || q.title }),
+      el("div", { class: "card-title" }, [el("h2", { text: place || q.title }), state.cardMin && peek ? el("span", { class: "peek", text: peek }) : null]),
       t0 ? el("button", { type: "button", class: "card-fav", "aria-pressed": String(!!t0.fav), "aria-label": t0.fav ? "Remove from Faves" : "Add to Faves", title: t0.fav ? "In your Faves" : "Add to Faves", text: t0.fav ? "★" : "☆", onclick: () => toggleFav(q, t0) }) : null,
+      el("button", { type: "button", class: "card-min", "aria-label": state.cardMin ? "Expand card" : "Collapse card", "aria-expanded": String(!state.cardMin), title: state.cardMin ? "Expand" : "Collapse",
+        html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (state.cardMin ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6") + '"/></svg>',
+        onclick: () => { state.cardMin = !state.cardMin; try { localStorage.setItem("questmap-cardmin", state.cardMin ? "1" : ""); } catch (e) {} renderCard(); clampCard(); } }),
       el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
     ]));
     const dl = distLabel(q);
@@ -857,6 +926,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       actions.appendChild(el("button", { type: "button", class: "link-btn danger", text: "Abandon", onclick: () => { state.confirmDelete = true; renderCard(); } }));
     }
     card.appendChild(actions);
+    clampCard();
   }
 
   function renderTabs() {
