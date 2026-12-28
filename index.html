@@ -257,8 +257,12 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fx .tap { font-family: var(--body); font-size: 12px; color: var(--muted); margin-top: 10px; }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .route, .pin.sel::before, .pin.sel::after, .fx .inner, .card, .modal, .modal-box, .fx { animation: none !important; } .sheet, .handle, .tabs, .list, .footer, .card, .pin { transition: none !important; } }
-/* light map under the dark UI */
+/* map follows the phone's light/dark setting; the UI stays dark */
 #map, .leaflet-container { background: #ece9e2; }
+@media (prefers-color-scheme: dark) {
+  .night-tiles { filter: invert(1) hue-rotate(195deg) brightness(.85) contrast(.95) saturate(.55); }
+  #map, .leaflet-container { background: #11151f; }
+}
 .stroke { -webkit-text-stroke: 2px #0a0a0a; text-shadow: 0 2px 0 #0a0a0a, 0 0 8px rgba(0,0,0,.55); }
 .hud .goal.risk { color: #ff9a9a; }
 .hud .goal.met { color: var(--gold); }
@@ -419,7 +423,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1948";
+  const APP_VERSION = "2026.12.27-1951";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -596,6 +600,25 @@ details.passed summary::-webkit-details-marker { display: none; }
   const pinLayer = L.layerGroup().addTo(map);
   let routeLine = null, homeMarker = null, meMarker = null;
 
+  // centre on you (or home) instead of zooming out to every pin
+  function recenter(instant) {
+    const c = hasPos(state.me) ? state.me : (hasPos(state.profile.home) ? state.profile.home : null);
+    if (!c) { fitAll(); return; }
+    if (instant) map.setView([c.lat, c.lng], 15); else map.flyTo([c.lat, c.lng], 15, { duration: 0.8 });
+  }
+  // on launch, use your location only if you've already allowed it (never pops a permission prompt)
+  async function quietLocate() {
+    try {
+      if (!navigator.permissions || !navigator.geolocation) return;
+      const st = await navigator.permissions.query({ name: "geolocation" });
+      if (st.state !== "granted") return;
+      navigator.geolocation.getCurrentPosition((p) => {
+        if (watchId !== null) return;
+        state.me = { lat: p.coords.latitude, lng: p.coords.longitude }; state.routeOrigin = { ...state.me };
+        placeMe(p.coords.accuracy); map.flyTo([state.me.lat, state.me.lng], 15, { duration: 0.8 }); render();
+      }, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 });
+    } catch (e) {}
+  }
   function fitAll() {
     const pts = []; state.quests.forEach((q) => locs(q).forEach((p) => pts.push([p.lat, p.lng])));
     if (hasPos(state.profile.home)) pts.push([state.profile.home.lat, state.profile.home.lng]);
@@ -1086,7 +1109,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   $("btnLocateOnce").addEventListener("click", () => { if (watchId !== null) stopTracking(true); locateOnce(); });
   map.on("dragstart", () => { if (following) { following = false; updateLocateLabel(); } });
   $("btnLocate").addEventListener("click", locate);
-  $("btnRecenter").addEventListener("click", fitAll);
+  $("btnRecenter").addEventListener("click", () => recenter(false));
   $("btnMain").addEventListener("click", mainAction);
 
   // ---------- quest form ----------
@@ -1331,7 +1354,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!$("modal").hidden || !$("settings").hidden) return;
     if (e.key === "l" || e.key === "L") locateOnce();
     if (e.key === "t" || e.key === "T") locate();
-    if (e.key === "r" || e.key === "R") fitAll();
+    if (e.key === "r" || e.key === "R") recenter(false);
   });
 
   // ---------- quest sheet: collapsed / normal / expanded ----------
@@ -1425,7 +1448,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   migrateChoresIcon();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
-  renderTabs(); render(); fitAll();
+  renderTabs(); render(); recenter(true); quietLocate();
   if (state.profile.tracking) startTracking();
   try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
