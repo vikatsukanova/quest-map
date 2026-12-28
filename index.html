@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-lCN9/1ORtzXCOc7012bu1Rid0yMFfoML9+38BHDxKPU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +16,7 @@
 <title>Quest Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
 /* Layout: one-screen game UI. Light street map on top, dark quest log below, two big action buttons pinned at the bottom. Dark UI over a light map, by choice. */
 :root {
@@ -454,7 +456,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
   "use strict";
@@ -494,8 +496,11 @@ details.passed summary::-webkit-details-marker { display: none; }
     { id: "fun", label: "Fun", color: "#ffb547", icon: "fun" }
   ];
   let CATS = {};
+  const safeColor = (c) => /^#[0-9a-f]{3,8}$/i.test(c) ? c : "#9aa3b2";
   function syncCats() {
     if (!Array.isArray(state.profile.cats) || !state.profile.cats.length) state.profile.cats = DEFAULT_CATS.map((c) => ({ ...c }));
+    state.profile.cats = state.profile.cats.filter((c) => c && typeof c === "object").map((c) => ({ id: String(c.id || "cat" + Math.random().toString(36).slice(2, 7)), label: String(c.label || "Category").slice(0, 40), color: safeColor(c.color), icon: ICONS[c.icon] ? c.icon : "pin" }));
+    if (!state.profile.cats.length) state.profile.cats = DEFAULT_CATS.map((c) => ({ ...c }));
     CATS = {}; state.profile.cats.forEach((c) => { CATS[c.id] = c; });
     if (state.tab !== "fav" && state.tab !== "all" && !CATS[state.tab]) state.tab = "fav";
   }
@@ -1680,6 +1685,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     const raw = $("s-import").value.trim(); $("s-err").textContent = "";
     let data;
     try { data = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { $("s-err").textContent = "That code isn't a valid backup. Copy the whole code and try again."; return; }
+    if (data && Array.isArray(data.quests)) data.quests = data.quests.filter((q) => q && typeof q === "object" && typeof q.title === "string");
+    if (data && data.profile && typeof data.profile !== "object") data.profile = {};
     if (!data || !Array.isArray(data.quests)) { $("s-err").textContent = "That code isn't a valid backup."; return; }
     if (!restoreArmed) { restoreArmed = true; $("s-restore").textContent = "Replace my data"; $("s-restoreMsg").textContent = "This replaces everything on this device. Tap again to confirm."; return; }
     state.quests = data.quests; state.profile = { xp: 0, home: null, waypoint: null, ...(data.profile || {}) }; syncCats(); renderTabs();
