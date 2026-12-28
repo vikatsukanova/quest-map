@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-b+AX5/RWZvDHr5C5x01QCOV6BG392F6cSkDr75eAJAM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-pmN5QMSbmLgPPOlMR5XrpHHanclP1w1DZAQwA+d151k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -337,6 +337,10 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fmeta-btn { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; display: block; }
 .fundo { background: none; border: 0; color: #8e8e93; font-size: 13px; text-decoration: underline; padding: 10px 2px 0; }
 .fit-note { color: #8e8e93; font-size: 12px; line-height: 1.5; margin: 18px 4px 0; max-width: 560px; }
+.cat-row .move{width:30px;height:30px;display:grid;place-items:center;background:#0e1119;border:1px solid var(--line);color:var(--text);font-size:15px;padding:0}
+.cat-row .move[disabled]{opacity:.25}
+.look-pick{display:grid;gap:10px}
+.field > span .link-btn{float:right;font-size:12px;text-transform:none;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -404,6 +408,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       <p class="hint" id="goalHint"></p>
     </div>
     <div class="field"><span>Category</span><div class="seg" id="q-cat"></div></div>
+    <div class="field"><span>Icon &amp; colour <button type="button" class="link-btn" id="q-lookReset" hidden>Use category style</button></span><div class="look-pick" id="q-look"></div></div>
     <div class="field"><span id="xpLabel">XP reward</span><div class="seg" id="q-xp"></div></div>
     <label class="field"><span>Briefing (optional)</span><textarea id="q-note" maxlength="160" placeholder="What does mission success look like?"></textarea></label>
     <div class="field"><span>Locations</span>
@@ -511,7 +516,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-0009";
+  const APP_VERSION = "2026.12.28-1117";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -523,7 +528,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       else if (k === "html") n.innerHTML = v;
       else if (k === "style") n.style.cssText = v;
       else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-      else n.setAttribute(k, v);
+      else if (v != null) n.setAttribute(k, v);
     }
     (kids || []).forEach((c) => c && n.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
     return n;
@@ -540,6 +545,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const initials = (t) => { const w = String(t || "?").trim().split(/\s+/).filter((s) => !/^(the|a|an|to|of)$/i.test(s)); const src = w.length ? w : [String(t || "?")]; return ((src[0] || "?")[0] + (src[1] ? src[1][0] : (src[0][1] || ""))).toUpperCase(); };
   const levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, xp || 0) / 100)) + 1;
   const catOf = (q) => CATS[q.cat] || { id: "", label: "Other", color: "#9ba2b8", icon: "pin" };
+  const look = (q) => { const c = catOf(q); return { color: q.color && /^#[0-9a-f]{3,8}$/i.test(q.color) ? q.color : c.color, icon: q.icon && ICONS[q.icon] ? q.icon : c.icon }; };
   const hasPos = (p) => p && typeof p.lat === "number" && typeof p.lng === "number";
   // a quest can have several store locations; routes go to the closest one
   const locs = (q) => Array.isArray(q.locations) && q.locations.length ? q.locations : (hasPos(q) ? [{ lat: q.lat, lng: q.lng, address: q.address || "" }] : []);
@@ -725,7 +731,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       const multi = locs(q).length > 1;
       locs(q).forEach((p, li) => {
         const near = sel && t && p.lat === t.lat && p.lng === t.lng;
-        const html = '<div class="pin' + (near ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + catOf(q).color + (sel && !near ? ";opacity:.85" : "") + '">' + svgIcon(catOf(q).icon) + (p.fav ? '<span class="pin-fav">★</span>' : "") +
+        const html = '<div class="pin' + (near ? " sel" : "") + (isDone(q) ? " done" : "") + '" style="--c:' + look(q).color + (sel && !near ? ";opacity:.85" : "") + '">' + svgIcon(look(q).icon) + (p.fav ? '<span class="pin-fav">★</span>' : "") +
           (near ? '<span class="pin-dist">' + esc((routeFor(q) && routeFor(q).dur) ? fmtDur(routeFor(q).dur) : distLabel(q)) + "</span>" : "") + "</div>";
         const key = q.id + ":" + li; keep.add(key);
         const hit = pinCache.get(key);
@@ -945,7 +951,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const r0 = hasLoc(q) && origin() ? routeFor(q) : null;
     const peek = q.type === "goal" ? weekCount(q) + "/" + (q.perWeek || 1) + " this week" : (r0 && r0.dur ? fmtDur(r0.dur) + " · " + fmtDist(r0.dist) : (distLabel(q) || ""));
     card.appendChild(el("div", { class: "card-head", title: "Drag to move" }, [
-      el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
+      el("span", { class: "badge", style: "--c:" + look(q).color, html: svgIcon(look(q).icon), "aria-hidden": "true" }),
       el("div", { class: "card-title" }, [el("h2", { text: place || q.title }), state.cardMin && peek ? el("span", { class: "peek", text: peek }) : null]),
       el("button", { type: "button", class: "card-min", "aria-label": state.cardMin ? "Expand card" : "Collapse card", "aria-expanded": String(!state.cardMin), title: state.cardMin ? "Expand" : "Collapse",
         html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (state.cardMin ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6") + '"/></svg>',
@@ -1030,7 +1036,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       sel = sel && t && t.lat === p.lat && t.lng === p.lng;
     } else if (q.type === "goal") right = weekCount(q) + "/" + (q.perWeek || 1) + " wk" + (hasLoc(q) && origin() ? " · " + distLabel(q) : "");
     return el("button", { type: "button", class: "row" + (sel ? " sel" : "") + (done ? " done" : ""), onclick: () => select(q.id, true, li) }, [
-      el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
+      el("span", { class: "badge", style: "--c:" + look(q).color, html: svgIcon(look(q).icon), "aria-hidden": "true" }),
       el("span", { class: "t", text: label }),
       el("span", { class: "d", text: right }),
       el("span", { class: "chk", text: done ? "✓" : (q.id === state.profile.waypoint ? "◆" : "") })
@@ -1094,17 +1100,6 @@ details.passed summary::-webkit-details-marker { display: none; }
     else g.appendChild(el("p", { class: "hint", style: "padding:4px 2px 8px", text: "Nothing starred yet. Tap a place on the map or in another tab, then tap ☆ on its card. Your home gym is a good first one." }));
     list.appendChild(g);
 
-    const favIds = new Set(favs.map((x) => x.q.id)), seen = new Set(), sug = [];
-    const add = (q, why) => { if (!q || seen.has(q.id) || favIds.has(q.id)) return; seen.add(q.id); sug.push({ q, why }); };
-    const wp = state.quests.find((q) => q.id === state.profile.waypoint && !isDone(q)); if (wp) add(wp, "waypoint");
-    state.quests.filter((q) => q.type === "goal" && !doneToday(q) && weekCount(q) < (q.perWeek || 1)).forEach((q) => add(q, "due"));
-    state.quests.filter((q) => q.type !== "goal" && !q.done && hasLoc(q) && dist(tgt(q)) < 2).sort((a, b) => dist(tgt(a)) - dist(tgt(b))).slice(0, 3).forEach((q) => add(q, "near"));
-    if (!sug.length) return;
-    const g2 = el("div", { class: "group" });
-    const h2 = el("h3", { text: "On your radar" }); h2.appendChild(el("small", { text: "DUE & NEARBY" }));
-    g2.appendChild(h2);
-    sug.forEach((x) => g2.appendChild(row(x.q)));
-    list.appendChild(g2);
   }
 
   function renderFooter() {
@@ -1521,11 +1516,24 @@ details.passed summary::-webkit-details-marker { display: none; }
       box.appendChild(b);
     });
   }
+  function drawLook() {
+    const box = $("q-look"); box.innerHTML = "";
+    const c = CATS[draft.cat] || { color: "#9ba2b8", icon: "pin" };
+    const col = draft.color || c.color, ico = draft.icon || c.icon;
+    const sw = el("div", { class: "swatches", role: "group", "aria-label": "Quest colour" });
+    CAT_COLORS.forEach((x) => sw.appendChild(el("button", { type: "button", class: "swatch", style: "--c:" + x, "aria-label": "Colour " + x, "aria-pressed": String(col === x), onclick: () => { draft.color = x === c.color ? null : x; drawLook(); } })));
+    const ic = el("div", { class: "icons", role: "group", "aria-label": "Quest icon" });
+    CAT_ICONS.forEach((k) => ic.appendChild(el("button", { type: "button", class: "icon-pick", style: "--c:" + col, "aria-label": "Icon " + k, "aria-pressed": String(ico === k), html: svgIcon(k), onclick: () => { draft.icon = k === c.icon ? null : k; drawLook(); } })));
+    box.appendChild(sw); box.appendChild(ic);
+    $("q-lookReset").hidden = !(draft.color || draft.icon);
+  }
+  $("q-lookReset").addEventListener("click", () => { draft.color = null; draft.icon = null; drawLook(); });
   function buildSegs() {
     seg("q-type", [{ value: "goal", label: "Weekly goal" }, { value: "errand", label: "Errand" }, { value: "side", label: "Optional" }], "type");
     seg("q-freq", [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: n === 7 ? "Daily" : n + "×" })), "perWeek");
     seg("q-pen", PEN_OPTIONS.map((v) => ({ value: v, label: v ? "−" + v : "None" })), "penalty");
     seg("q-cat", catIds().map((k) => ({ value: k, label: CATS[k].label, icon: CATS[k].icon })), "cat");
+    drawLook();
     seg("q-xp", XP_OPTIONS.map((v) => ({ value: v, label: "+" + v })), "xp");
     $("goalFields").hidden = draft.type !== "goal";
     $("xpLabel").textContent = draft.type === "goal" ? "XP per session" : "XP reward";
@@ -1537,11 +1545,11 @@ details.passed summary::-webkit-details-marker { display: none; }
     syncCats();
     $("q-err").textContent = ""; $("q-results").innerHTML = ""; $("q-addr").value = "";
     if (q) {
-      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, locs: locs(q).map((p) => ({ ...p })) });
+      Object.assign(draft, { id: q.id, type: q.type, cat: q.cat, xp: q.xp || 100, perWeek: q.perWeek || 3, penalty: q.penalty ?? 100, color: q.color || null, icon: q.icon || null, locs: locs(q).map((p) => ({ ...p })) });
       $("q-title").value = q.title; $("q-note").value = q.note || "";
       $("formTitle").textContent = "Edit quest"; $("q-save").textContent = "Save";
     } else {
-      Object.assign(draft, { id: null, type: "errand", cat: CATS.errand ? "errand" : catIds()[0], xp: 100, perWeek: 3, penalty: 100, locs: [] });
+      Object.assign(draft, { id: null, type: "errand", cat: CATS.errand ? "errand" : catIds()[0], xp: 100, perWeek: 3, penalty: 100, color: null, icon: null, locs: [] });
       $("q-title").value = ""; $("q-note").value = "";
       $("formTitle").textContent = "New quest"; $("q-save").textContent = "Start quest";
     }
@@ -1566,6 +1574,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const title = $("q-title").value.trim();
     if (!title) { $("q-err").textContent = "Give the quest a name first."; $("q-title").focus(); return; }
     const fields = { title, type: draft.type, cat: draft.cat, note: $("q-note").value.trim(), xp: draft.xp };
+    if (draft.color) fields.color = draft.color; if (draft.icon) fields.icon = draft.icon;
     fields.locations = draft.locs.map((p) => ({ lat: p.lat, lng: p.lng, address: p.address || "", name: p.name || "", area: p.area || "", ...(p.fav ? { fav: true } : {}) }));
     if (draft.type === "goal") Object.assign(fields, { perWeek: draft.perWeek, penalty: draft.penalty });
     let q;
@@ -1573,6 +1582,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       q = state.quests.find((x) => x.id === draft.id);
       const wasGoal = q.type === "goal";
       Object.assign(q, fields);
+      if (!draft.color) delete q.color; if (!draft.icon) delete q.icon;
       delete q.lat; delete q.lng; delete q.address;
       if (q.type === "goal" && !wasGoal) { q.log = []; q.created = Date.now(); delete q.settledThrough; }
       if (q.type !== "goal" && q.done === undefined) q.done = false;
@@ -1589,14 +1599,21 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   // ---------- settings ----------
   // ---------- categories editor ----------
+  function moveCat(i, d) {
+    const a = state.profile.cats, j = i + d; if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; syncCats(); save(); renderCats(); renderTabs();
+  }
   function renderCats() {
     const box = $("s-cats"); box.innerHTML = "";
-    state.profile.cats.forEach((c) => {
+    const last = state.profile.cats.length - 1;
+    state.profile.cats.forEach((c, i) => {
       const n = state.quests.filter((q) => q.cat === c.id).length;
       box.appendChild(el("div", { class: "cat-row" }, [
         el("span", { style: "color:" + c.color, html: svgIcon(c.icon) }),
         el("span", { class: "n", text: c.label }),
         el("small", { text: n + (n === 1 ? " quest" : " quests") }),
+        el("button", { type: "button", class: "move", text: "↑", "aria-label": "Move " + c.label + " up", disabled: i === 0 ? "" : null, onclick: () => moveCat(i, -1) }),
+        el("button", { type: "button", class: "move", text: "↓", "aria-label": "Move " + c.label + " down", disabled: i === last ? "" : null, onclick: () => moveCat(i, 1) }),
         el("button", { type: "button", class: "link-btn strong", text: "Edit", onclick: () => editCat(c) })
       ]));
     });
@@ -1685,7 +1702,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const raw = $("s-import").value.trim(); $("s-err").textContent = "";
     let data;
     try { data = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { $("s-err").textContent = "That code isn't a valid backup. Copy the whole code and try again."; return; }
-    if (data && Array.isArray(data.quests)) data.quests = data.quests.filter((q) => q && typeof q === "object" && typeof q.title === "string");
+    if (data && Array.isArray(data.quests)) data.quests = data.quests.filter((q) => q && typeof q === "object" && typeof q.title === "string").map((q) => { if (q.color && !/^#[0-9a-f]{3,8}$/i.test(q.color)) delete q.color; if (q.icon && !ICONS[q.icon]) delete q.icon; return q; });
     if (data && data.profile && typeof data.profile !== "object") data.profile = {};
     if (!data || !Array.isArray(data.quests)) { $("s-err").textContent = "That code isn't a valid backup."; return; }
     if (!restoreArmed) { restoreArmed = true; $("s-restore").textContent = "Replace my data"; $("s-restoreMsg").textContent = "This replaces everything on this device. Tap again to confirm."; return; }
