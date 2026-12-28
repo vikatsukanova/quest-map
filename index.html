@@ -382,9 +382,10 @@ details.passed summary::-webkit-details-marker { display: none; }
     pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     plane: '<path d="M10.5 13.5 3.5 11l1.5-1.5 7 1 4.5-4.5a1.8 1.8 0 0 1 2.5 2.5L14.5 13l1 7-1.5 1.5-2.5-7"/>',
     paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 12c-3 0-5.5 3.5-5.5 5.8 0 1.6 1.3 2.2 2.6 2.2 1.2 0 1.9-.6 2.9-.6s1.7.6 2.9.6c1.3 0 2.6-.6 2.6-2.2 0-2.3-2.5-5.8-5.5-5.8z"/>',
+    sport: '<path d="M2.5 19.5 9 8l4 6 2.5-3.5 6 9z"/><path d="M7.2 11.2 9 12.5l1.8-1.3"/>',
     party: '<path d="M4 20.5 8.5 7.5l8 8z"/><path d="M13 4.5l.5-1.5M17.5 8.5l2-.5M15.5 5.5 18 3M19 12l1.5 1"/>'
   };
-  const CAT_ICONS = ["gym", "money", "errand", "cafe", "clothes", "fun", "food", "heart", "book", "work", "leaf", "pin", "plane", "paw", "party"];
+  const CAT_ICONS = ["sport", "gym", "money", "errand", "cafe", "clothes", "fun", "food", "heart", "book", "work", "leaf", "pin", "plane", "paw", "party"];
   const CAT_COLORS = ["#ff5fa2", "#f4c64f", "#5ec8ff", "#9be38b", "#c79bff", "#ffb547", "#3ee0d0", "#ff7a5c", "#8fa8ff", "#e6e8f0"];
   const svgIcon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || ICONS.pin) + '</svg>';
   // categories live in profile.cats so they can be added, renamed and removed
@@ -409,7 +410,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1924";
+  const APP_VERSION = "2026.12.27-1926";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -521,6 +522,14 @@ details.passed summary::-webkit-details-marker { display: none; }
     save();
   }
 
+  // one-time: add a Sports category and move skiing-type quests into it
+  function migrateSports() {
+    if (state.profile.sportsCat) return;
+    let c = state.profile.cats.find((x) => /^sports?$/i.test(x.label));
+    if (!c) { c = { id: "sports", label: "Sports", color: "#ff7a5c", icon: "sport" }; state.profile.cats.splice(1, 0, c); }
+    state.quests.forEach((q) => { if (/\bski|snowboard|skating|skate\b/i.test(q.title)) q.cat = c.id; });
+    state.profile.sportsCat = true; syncCats(); save();
+  }
   function migrateMoney() {
     if (state.profile.moneyCat) return;
     state.quests.forEach((q) => { if (q.cat === "clothes" && /sell|trade|resale|resell|consign|swap/i.test(q.title + " " + (q.note || ""))) q.cat = "money"; });
@@ -1383,6 +1392,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   load();
   syncCats();
   migrateMoney();
+  migrateSports();
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); fitAll();
