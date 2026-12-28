@@ -295,6 +295,44 @@ details.passed summary::-webkit-details-marker { display: none; }
 .card h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fav-link { color: var(--gold) !important; text-decoration: none; font-weight: 600; }
 .fav-link:not(.on) { color: var(--muted) !important; }
+
+/* Fitness screen: phone-app look, cards with weekly rings, fed by weekly goals */
+.fit { position: fixed; inset: 0; z-index: 1500; background: #2b2b2d; color: #f2f2f4; display: flex; flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--body); }
+.fit-head { flex: none; background: #000; display: flex; align-items: center; gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) max(18px, env(safe-area-inset-right, 0px)) 14px max(18px, env(safe-area-inset-left, 0px)); }
+.fit-who { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; }
+.fit-name { font-size: 19px; font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fit-state { font-size: 19px; font-weight: 700; display: block; color: #5fe08a; }
+.fit-state.warn { color: #f4c64f; } .fit-state.bad { color: #ff6b6b; }
+.fit-ava { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: #111;
+  background: linear-gradient(140deg, #e9e4dc, #b9b2a8); box-shadow: 0 0 0 2px #444; }
+.fit-map { background: #1c1c1e; border: 0; border-radius: 999px; color: #f2f2f4; padding: 8px 12px; font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.fit-map svg { width: 16px; height: 16px; }
+.fit-body { flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.fit-body h3 { font-size: 18px; font-weight: 600; color: #d6d6da; margin: 0 4px 12px; }
+.fit-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 560px; }
+.fcard { background: #050505; border-radius: 16px; padding: 18px 18px 18px 22px; border: 3px solid transparent; }
+.fcard.focus { border-color: #eceae6; }
+.ftop { display: flex; align-items: center; gap: 12px; }
+.ftop > div { flex: 1; min-width: 0; }
+.fname { font-size: 19px; font-weight: 700; color: var(--c); overflow-wrap: anywhere; }
+.flvl { font-size: 18px; font-weight: 600; margin-top: 4px; }
+.fmeta { font-size: 12px; color: #8e8e93; margin-top: 6px; }
+.fring { width: 104px; height: 104px; flex: none; position: relative; }
+.fring svg.r { width: 100%; height: 100%; transform: rotate(-90deg); }
+.fring .ico { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c); }
+.fring .ico svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; }
+.fring circle.arc { transition: stroke-dashoffset .8s cubic-bezier(.2,.9,.25,1); }
+.fstatus { width: 100%; margin-top: 16px; background: #6c6863; border: 0; border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; text-align: left; color: #fff; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.fstatus span { flex: 1; }
+.fstatus svg { width: 26px; height: 26px; flex: none; }
+.fstatus.go { background: #6c6863; }
+.fstatus.risk { background: #7a3d3d; }
+.fstatus.rest { cursor: default; }
+.fstatus:active:not(.rest) { filter: brightness(1.15); }
+.fit-empty { color: #b0b0b6; line-height: 1.5; font-size: 15px; padding: 8px 4px; }
+.fit-note { color: #8e8e93; font-size: 12px; line-height: 1.5; margin: 18px 4px 0; max-width: 560px; }
 </style>
 </head>
 <body>
@@ -303,6 +341,9 @@ details.passed summary::-webkit-details-marker { display: none; }
     <span class="brand">Quest<b>Map</b></span>
     <span class="lvl"><span class="lvl-chip" id="lvlChip">LVL 1</span><span class="lvl-bar"><i id="lvlBar"></i></span></span>
     <button class="update-btn" id="btnUpdate" type="button" hidden>Update</button>
+    <button class="icon-btn" id="btnFit" type="button" aria-label="Fitness" title="Fitness">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>
+    </button>
     <button class="icon-btn" id="btnSettings" type="button" aria-label="Settings" title="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -328,6 +369,20 @@ details.passed summary::-webkit-details-marker { display: none; }
       <button class="btn" id="btnAdd" type="button"><span aria-hidden="true" style="font-weight:500">+</span> Add quest</button>
       <button class="btn primary" id="btnMain" type="button" disabled>Set waypoint</button>
     </div>
+  </div>
+</div>
+
+<!-- Fitness screen -->
+<div class="fit" id="fit" hidden>
+  <header class="fit-head">
+    <button class="fit-who" id="fitWho" type="button" title="Tap to change your name"><span class="fit-name" id="fitName">You</span><span class="fit-state" id="fitState">Healthy</span></button>
+    <button class="fit-map" id="fitMap" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.2 20 4l-7.2 16.5-1.9-7.4z"/></svg>Map</button>
+    <div class="fit-ava" id="fitAva" aria-hidden="true">Y</div>
+  </header>
+  <div class="fit-body">
+    <h3>Fitness</h3>
+    <div class="fit-list" id="fitList"></div>
+    <p class="fit-note">Each card is one of your weekly goals from Quest Map. Checking in here or on the map counts in both. Miss a week and you lose XP and drop back to level 1.</p>
   </div>
 </div>
 
@@ -449,7 +504,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-2017";
+  const APP_VERSION = "2026.12.27-2224";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -614,7 +669,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     state.profile.xp = Math.max(0, (state.profile.xp || 0) + delta);
     const after = levelOf(state.profile.xp);
     save();
-    showFx({ fail: true, big: "Mission failed", sub: lines.join("\n"), lvl: after < before ? "Demoted to level " + after : "" });
+    const gymMiss = state.quests.some((q) => q.type === "goal" && (q.cat === "gym" || q.cat === "sports") && lines.some((l) => l.startsWith(q.title + ":")));
+    showFx({ fail: true, big: gymMiss ? "You lost gains" : "Mission failed", sub: lines.join("\n"), lvl: after < before ? "Demoted to level " + after : "" });
   }
 
   // ---------- map ----------
@@ -1055,7 +1111,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     btn.textContent = "Set waypoint";
   }
 
-  function render() { renderHud(); renderMap(); renderCard(); renderList(); renderFooter(); }
+  function render() { renderHud(); renderMap(); renderCard(); renderList(); renderFooter(); renderFit(); }
 
   // ---------- actions ----------
   function select(id, pan, li) {
@@ -1079,6 +1135,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const q = state.quests.find((x) => x.id === state.selected);
     if (!q || isDone(q)) return;
     if (hasLoc(q) && state.profile.waypoint !== q.id) { state.profile.waypoint = q.id; save(); render(); fitRoute(q); return; }
+    if (q.type === "goal") { checkIn(q); return; }
     const before = levelOf(state.profile.xp);
     state.profile.xp = (state.profile.xp || 0) + (q.xp || 0);
     if (state.profile.waypoint === q.id) state.profile.waypoint = null;
@@ -1108,6 +1165,99 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (!o.fail) fxTimer = setTimeout(() => { fx.hidden = true; }, 2800);
   }
   $("fx").addEventListener("click", () => { $("fx").hidden = true; });
+
+  // ---------- fitness screen ----------
+  const RING_C = 2 * Math.PI * 40;
+  const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+  const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>';
+  const goals = () => state.quests.filter((q) => q.type === "goal");
+  const lastLog = (q) => (q.log || []).slice().sort().pop() || null;
+  const daysSince = (d) => d ? Math.round((parseDay(today()) - parseDay(d)) / 864e5) : Infinity;
+  function goalInfo(q) {
+    const n = weekCount(q), need = q.perWeek || 1, met = n >= need;
+    const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
+    const risk = !met && remaining > left && !isWarmup(q);
+    const level = Math.min(4, 1 + (q.streakWeeks || 0) + (met ? 1 : 0));
+    return { n, need, met, remaining, left, risk, level };
+  }
+  function bodyState() {
+    const gs = goals(); if (!gs.length) return { text: "Healthy", cls: "" };
+    const active = gs.filter((q) => q.cat === "gym" || q.cat === "sports"); const pool = active.length ? active : gs;
+    const gap = Math.min(...pool.map((q) => daysSince(lastLog(q))));
+    const anyRisk = gs.some((q) => goalInfo(q).risk);
+    const fresh = gs.every((q) => isWarmup(q) && !(q.log || []).length);
+    if (!fresh && gap >= 8) return { text: "Out of shape", cls: "bad" };
+    if (anyRisk || (!fresh && gap >= 4)) return { text: "Losing gains", cls: "warn" };
+    return { text: "Healthy", cls: "" };
+  }
+  function ring(q, g) {
+    const frac = Math.min(1, g.n / g.need);
+    const svg = '<svg class="r" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#000"/><circle cx="50" cy="50" r="40" fill="none" stroke="#2a2a2c" stroke-width="9"/>' +
+      '<circle class="arc" cx="50" cy="50" r="40" fill="none" stroke="var(--c)" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="' + (RING_C * (1 - frac)).toFixed(1) + '"/></svg>';
+    return el("div", { class: "fring", title: g.n + " of " + g.need + " this week", html: svg + '<div class="ico">' + svgIcon(catOf(q).icon) + "</div>" });
+  }
+  function statusFor(q, g) {
+    const s = (k) => k === 1 ? "" : "s";
+    if (doneToday(q)) return { cls: "rest", icon: CLOCK, text: g.met ? "Workout complete. Weekly goal hit." : "Workout complete. Rest and recover." };
+    if (isWarmup(q) && !g.met) return { cls: "go", icon: PLUS, text: "Warm-up week, no penalty yet. Tap after a session." };
+    if (g.met) return { cls: "go", icon: PLUS, text: "Weekly goal hit. Tap to log a bonus session." };
+    if (g.risk) return { cls: "risk", icon: WARN, text: "Losing gains. " + g.remaining + " to go, " + g.left + " day" + s(g.left) + " left." };
+    return { cls: "go", icon: PLUS, text: g.remaining + " more this week. Tap when you're done." };
+  }
+  function renderFit() {
+    if ($("fit").hidden) return;
+    const name = state.profile.name || "You";
+    $("fitName").textContent = name;
+    $("fitAva").textContent = initials(name).slice(0, 2);
+    const st = bodyState(); $("fitState").textContent = st.text; $("fitState").className = "fit-state " + st.cls;
+    const list = $("fitList"); list.innerHTML = "";
+    const gs = goals();
+    if (!gs.length) {
+      list.appendChild(el("div", { class: "fit-empty", text: "No workouts yet. On the map, tap Add quest and pick Weekly goal (for example Gym, 3 times a week). It will show up here." }));
+      return;
+    }
+    const focus = gs.find((q) => !doneToday(q) && goalInfo(q).risk) || gs.find((q) => !doneToday(q) && !goalInfo(q).met) || null;
+    gs.forEach((q) => {
+      const g = goalInfo(q), stt = statusFor(q, g);
+      const card = el("div", { class: "fcard" + (q === focus ? " focus" : ""), style: "--c:" + catOf(q).color });
+      const meta = g.n + "/" + g.need + " this week" + (q.streakWeeks ? " · " + q.streakWeeks + "-week streak" : "") + (q.penalty ? " · miss = −" + q.penalty + " XP" : "");
+      card.appendChild(el("div", { class: "ftop" }, [
+        el("div", {}, [el("div", { class: "fname", text: q.title }), el("div", { class: "flvl", text: "Level " + g.level + "/4" }), el("div", { class: "fmeta", text: meta })]),
+        ring(q, g)
+      ]));
+      const b = el("button", { type: "button", class: "fstatus " + stt.cls, "aria-label": stt.text + (stt.cls === "rest" ? "" : " Check in for " + q.title) });
+      b.appendChild(el("span", { text: stt.text })); b.insertAdjacentHTML("beforeend", stt.icon);
+      if (stt.cls !== "rest") b.addEventListener("click", () => checkIn(q));
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+  }
+  function checkIn(q) {
+    if (!q || doneToday(q)) return;
+    const before = levelOf(state.profile.xp);
+    state.profile.xp = (state.profile.xp || 0) + (q.xp || 0);
+    if (state.profile.waypoint === q.id) state.profile.waypoint = null;
+    q.log = (q.log || []).concat(today());
+    const t = tgt(q); q.lastLoc = t ? { day: today(), lat: t.lat, lng: t.lng } : null;
+    const n = weekCount(q), need = q.perWeek || 1;
+    save();
+    const after = levelOf(state.profile.xp);
+    showFx({ fail: false, big: "Mission passed!", sub: "+" + (q.xp || 0) + " XP\n" + (n >= need ? "WEEKLY GOAL HIT " + n + "/" + need : n + "/" + need + " THIS WEEK"), lvl: after > before ? "Level " + after + " unlocked" : "" });
+    render();
+  }
+  function setView(v) {
+    $("fit").hidden = v !== "fitness";
+    try { localStorage.setItem("questmap-view", v); } catch (e) {}
+    renderFit();
+  }
+  $("btnFit").addEventListener("click", () => setView("fitness"));
+  $("fitMap").addEventListener("click", () => setView("map"));
+  $("fitWho").addEventListener("click", () => {
+    const v = window.prompt("Your name", state.profile.name || "");
+    if (v === null) return; state.profile.name = v.trim().slice(0, 24); save(); renderFit();
+  });
+
 
   // placing mode
   function startPlacing(p) {
@@ -1551,6 +1701,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); recenter(true); quietLocate();
+  try { if (/fitness/.test(location.hash) || localStorage.getItem("questmap-view") === "fitness") setView("fitness"); } catch (e) {}
   if (state.profile.tracking) startTracking();
   try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
