@@ -332,6 +332,8 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fstatus.rest { cursor: default; }
 .fstatus:active:not(.rest) { filter: brightness(1.15); }
 .fit-empty { color: #b0b0b6; line-height: 1.5; font-size: 15px; padding: 8px 4px; }
+.fmeta-btn { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; display: block; }
+.fundo { background: none; border: 0; color: #8e8e93; font-size: 13px; text-decoration: underline; padding: 10px 2px 0; }
 .fit-note { color: #8e8e93; font-size: 12px; line-height: 1.5; margin: 18px 4px 0; max-width: 560px; }
 </style>
 </head>
@@ -382,7 +384,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   <div class="fit-body">
     <h3>Fitness</h3>
     <div class="fit-list" id="fitList"></div>
-    <p class="fit-note">Each card is one of your Gym or Sports weekly goals from Quest Map. Checking in here or on the map counts in both. Miss a week and you lose XP and drop back to level 1.</p>
+    <p class="fit-note">Tap the grey box after a workout. Gym quests on the map count as Strength, and sports or running quests count as Cardio, so checking in on either screen counts in both. Tap "this week" on a card to change its weekly target. Hit the target every week to level up to 4/4. Miss a week and you lose gains: back to level 1.</p>
   </div>
 </div>
 
@@ -504,7 +506,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-2226";
+  const APP_VERSION = "2026.12.27-2228";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1171,41 +1173,62 @@ details.passed summary::-webkit-details-marker { display: none; }
   const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
   const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>';
-  const FIT_CAT_RE = /gym|sport|fitness|workout/i;
-  const FIT_TITLE_RE = /\b(gym|workout|cardio|running|run|jog\w*|yoga|pilates|climb\w*|boulder\w*|swim\w*|cycling|bike|boxing|lift\w*|hike|hiking|ski\w*|stretch\w*)\b/i;
-  const isFitness = (q) => q.cat === "gym" || q.cat === "sports" || FIT_CAT_RE.test(catOf(q).label || "") || FIT_TITLE_RE.test(q.title || "");
-  const goals = () => state.quests.filter((q) => q.type === "goal" && isFitness(q));
-  const lastLog = (q) => (q.log || []).slice().sort().pop() || null;
-  const daysSince = (d) => d ? Math.round((parseDay(today()) - parseDay(d)) / 864e5) : Infinity;
-  function goalInfo(q) {
-    const n = weekCount(q), need = q.perWeek || 1, met = n >= need;
-    const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
-    const risk = !met && remaining > left && !isWarmup(q);
-    const level = Math.min(4, 1 + (q.streakWeeks || 0) + (met ? 1 : 0));
-    return { n, need, met, remaining, left, risk, level };
+  // Two fixed tracks. Gym quests from the map count as Strength; sports/run quests count as Cardio.
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-8.5-5.2-8.5-11.2A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 3.2C20.5 15.8 12 21 12 21z"/></svg>';
+  const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 2 4.5 13.5h6L9.5 22l9-11.5h-6z"/></svg>';
+  const TRACKS = [
+    { id: "strength", title: "Strength Workout", color: "#ff8fb4", icon: HEART, def: 3,
+      match: (q) => q.cat === "gym" || /\b(gym|lift\w*|strength|weights?|leg day|push|pull)\b/i.test(q.title || "") },
+    { id: "cardio", title: "Cardio Workout", color: "#5fe0b0", icon: BOLT, def: 2,
+      match: (q) => q.cat === "sports" || /\b(cardio|run|running|jog\w*|swim\w*|cycling|bike|hike|hiking|ski\w*|climb\w*|boulder\w*|boxing|dance)\b/i.test(q.title || "") }
+  ];
+  function fitData() {
+    let f = state.profile.fit, fresh = false;
+    if (!f) { f = state.profile.fit = { created: today() }; fresh = true; }
+    TRACKS.forEach((t) => { if (!f[t.id]) { f[t.id] = { perWeek: t.def, log: [] }; fresh = true; } });
+    if (fresh) save();
+    return f;
   }
+  const linked = (t) => state.quests.filter((q) => q.type === "goal" && t.match(q));
+  function trackDays(t) {
+    const set = new Set(fitData()[t.id].log);
+    linked(t).forEach((q) => (q.log || []).forEach((d) => set.add(d)));
+    return set;
+  }
+  function weekN(days, wk) { const e = dayStr(addDays(parseDay(wk), 7)); let n = 0; days.forEach((d) => { if (d >= wk && d < e) n++; }); return n; }
+  function trackInfo(t) {
+    const f = fitData(), tr = f[t.id], need = tr.perWeek || 1, days = trackDays(t), wk = thisWeek();
+    const n = weekN(days, wk), met = n >= need, doneT = days.has(today());
+    const startWk = dayStr(mondayOf(parseDay(f.created)));
+    let streak = 0, w = dayStr(addDays(parseDay(wk), -7));
+    while (w >= startWk && weekN(days, w) >= need && streak < 52) { streak++; w = dayStr(addDays(parseDay(w), -7)); }
+    const lastWk = dayStr(addDays(parseDay(wk), -7));
+    const missedLast = lastWk >= startWk && weekN(days, lastWk) < need;
+    const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneT ? 1 : 0);
+    const last = [...days].sort().pop() || null;
+    return { n, need, met, doneT, streak, missedLast, remaining, left, risk: !met && remaining > left, level: Math.min(4, 1 + streak + (met ? 1 : 0)), gap: daysSince(last), last };
+  }
+  const daysSince = (d) => d ? Math.round((parseDay(today()) - parseDay(d)) / 864e5) : Infinity;
   function bodyState() {
-    const gs = goals(); if (!gs.length) return { text: "Healthy", cls: "" };
-    const gap = Math.min(...gs.map((q) => daysSince(lastLog(q))));
-    const anyRisk = gs.some((q) => goalInfo(q).risk);
-    const fresh = gs.every((q) => isWarmup(q) && !(q.log || []).length);
+    const inf = TRACKS.map(trackInfo), fresh = parseDay(fitData().created) > addDays(new Date(), -4);
+    const gap = Math.min(...inf.map((i) => i.gap));
     if (!fresh && gap >= 8) return { text: "Out of shape", cls: "bad" };
-    if (anyRisk || (!fresh && gap >= 4)) return { text: "Losing gains", cls: "warn" };
+    if (inf.some((i) => i.risk || i.missedLast) || (!fresh && gap >= 4)) return { text: "Losing gains", cls: "warn" };
     return { text: "Healthy", cls: "" };
   }
-  function ring(q, g) {
+  function ring(t, g) {
     const frac = Math.min(1, g.n / g.need);
     const svg = '<svg class="r" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#000"/><circle cx="50" cy="50" r="40" fill="none" stroke="#2a2a2c" stroke-width="9"/>' +
-      '<circle class="arc" cx="50" cy="50" r="40" fill="none" stroke="var(--c)" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="' + (RING_C * (1 - frac)).toFixed(1) + '"/></svg>';
-    return el("div", { class: "fring", title: g.n + " of " + g.need + " this week", html: svg + '<div class="ico">' + svgIcon(catOf(q).icon) + "</div>" });
+      '<circle class="arc" cx="50" cy="50" r="40" fill="none" stroke="#efe9e1" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="' + (RING_C * (1 - frac)).toFixed(1) + '"/></svg>';
+    return el("div", { class: "fring", title: g.n + " of " + g.need + " this week", html: svg + '<div class="ico">' + t.icon + "</div>" });
   }
-  function statusFor(q, g) {
+  function statusFor(g) {
     const s = (k) => k === 1 ? "" : "s";
-    if (doneToday(q)) return { cls: "rest", icon: CLOCK, text: g.met ? "Workout complete. Weekly goal hit." : "Workout complete. Rest and recover." };
-    if (isWarmup(q) && !g.met) return { cls: "go", icon: PLUS, text: "Warm-up week, no penalty yet. Tap after a session." };
-    if (g.met) return { cls: "go", icon: PLUS, text: "Weekly goal hit. Tap to log a bonus session." };
-    if (g.risk) return { cls: "risk", icon: WARN, text: "Losing gains. " + g.remaining + " to go, " + g.left + " day" + s(g.left) + " left." };
-    return { cls: "go", icon: PLUS, text: g.remaining + " more this week. Tap when you're done." };
+    if (g.doneT) return { cls: "rest", icon: CLOCK, text: "Workout complete.\nRest and recover." };
+    if (g.met) return { cls: "go", icon: PLUS, text: "Weekly goal hit.\nTap to log a bonus workout." };
+    if (g.risk) return { cls: "risk", icon: WARN, text: "Losing gains.\n" + g.remaining + " to go, " + g.left + " day" + s(g.left) + " left." };
+    if (g.missedLast && g.n === 0) return { cls: "risk", icon: WARN, text: "You lost gains last week.\nTap after your next workout." };
+    return { cls: "go", icon: PLUS, text: g.remaining + " more this week.\nTap when you're done." };
   }
   function renderFit() {
     if ($("fit").hidden) return;
@@ -1214,26 +1237,52 @@ details.passed summary::-webkit-details-marker { display: none; }
     $("fitAva").textContent = initials(name).slice(0, 2);
     const st = bodyState(); $("fitState").textContent = st.text; $("fitState").className = "fit-state " + st.cls;
     const list = $("fitList"); list.innerHTML = "";
-    const gs = goals();
-    if (!gs.length) {
-      list.appendChild(el("div", { class: "fit-empty", text: "No workouts yet. On the map, tap Add quest, pick Weekly goal and the Gym or Sports category (for example Gym, 3 times a week). It will show up here." }));
-      return;
-    }
-    const focus = gs.find((q) => !doneToday(q) && goalInfo(q).risk) || gs.find((q) => !doneToday(q) && !goalInfo(q).met) || null;
-    gs.forEach((q) => {
-      const g = goalInfo(q), stt = statusFor(q, g);
-      const card = el("div", { class: "fcard" + (q === focus ? " focus" : ""), style: "--c:" + catOf(q).color });
-      const meta = g.n + "/" + g.need + " this week" + (q.streakWeeks ? " · " + q.streakWeeks + "-week streak" : "") + (q.penalty ? " · miss = −" + q.penalty + " XP" : "");
+    const infos = TRACKS.map(trackInfo);
+    const fi = infos.findIndex((g) => !g.doneT && g.risk), focus = fi >= 0 ? fi : infos.findIndex((g) => !g.doneT && !g.met);
+    TRACKS.forEach((t, i) => {
+      const g = infos[i], stt = statusFor(g);
+      const card = el("div", { class: "fcard" + (i === focus ? " focus" : ""), style: "--c:" + t.color });
+      const freq = el("button", { type: "button", class: "fmeta fmeta-btn", title: "Tap to change your weekly target",
+        text: g.n + "/" + g.need + " this week" + (g.streak ? " · " + g.streak + "-week streak" : ""),
+        onclick: () => { const tr = fitData()[t.id]; tr.perWeek = (tr.perWeek % 7) + 1; save(); renderFit(); } });
       card.appendChild(el("div", { class: "ftop" }, [
-        el("div", {}, [el("div", { class: "fname", text: q.title }), el("div", { class: "flvl", text: "Level " + g.level + "/4" }), el("div", { class: "fmeta", text: meta })]),
-        ring(q, g)
+        el("div", {}, [el("div", { class: "fname", text: t.title }), el("div", { class: "flvl", text: "Level " + g.level + "/4" }), freq]),
+        ring(t, g)
       ]));
-      const b = el("button", { type: "button", class: "fstatus " + stt.cls, "aria-label": stt.text + (stt.cls === "rest" ? "" : " Check in for " + q.title) });
-      b.appendChild(el("span", { text: stt.text })); b.insertAdjacentHTML("beforeend", stt.icon);
-      if (stt.cls !== "rest") b.addEventListener("click", () => checkIn(q));
+      const b = el("button", { type: "button", class: "fstatus " + stt.cls });
+      const span = el("span"); stt.text.split("\n").forEach((line, k) => { if (k) span.appendChild(el("br")); span.appendChild(document.createTextNode(line)); });
+      b.appendChild(span); b.insertAdjacentHTML("beforeend", stt.icon);
+      if (stt.cls !== "rest") b.addEventListener("click", () => logTrack(t));
       card.appendChild(b);
+      if (g.doneT && fitData()[t.id].log.includes(today())) card.appendChild(el("button", { type: "button", class: "fundo", text: "Undo today", onclick: () => undoTrack(t) }));
       list.appendChild(card);
     });
+  }
+  function logTrack(t) {
+    const f = fitData(), tr = f[t.id];
+    if (trackDays(t).has(today())) return;
+    // if a matching quest on the map is open today, check that in too (it gives the XP)
+    const q = linked(t).find((x) => !doneToday(x));
+    tr.log.push(today()); tr.log = tr.log.slice(-400);
+    if (q) { checkIn(q); return; }
+    const before = levelOf(state.profile.xp), xp = 100;
+    state.profile.xp = (state.profile.xp || 0) + xp; save();
+    const g = trackInfo(t), after = levelOf(state.profile.xp);
+    showFx({ fail: false, big: "Workout complete", sub: "+" + xp + " XP\n" + t.title.split(" ")[0].toUpperCase() + " " + g.n + "/" + g.need + " THIS WEEK", lvl: after > before ? "Level " + after + " unlocked" : "" });
+    render();
+  }
+  function undoTrack(t) {
+    const tr = fitData()[t.id]; tr.log = tr.log.filter((d) => d !== today());
+    const q = linked(t).find((x) => doneToday(x));
+    if (q) undoToday(q); else { state.profile.xp = Math.max(0, (state.profile.xp || 0) - 100); save(); render(); }
+  }
+  // once a week: tell them if a track was missed last week
+  function fitWeekCheck() {
+    const f = fitData(), wk = thisWeek();
+    if (f.lostShown === wk) return;
+    const missed = TRACKS.filter((t) => trackInfo(t).missedLast);
+    f.lostShown = wk; save();
+    if (missed.length) showFx({ fail: true, big: "You lost gains", sub: missed.map((t) => t.title + " goal missed last week").join("\n"), lvl: "Back to level 1" });
   }
   function checkIn(q) {
     if (!q || doneToday(q)) return;
@@ -1703,11 +1752,12 @@ details.passed summary::-webkit-details-marker { display: none; }
   settleWeeks();
   state.selected = (state.profile.waypoint && state.quests.some((q) => q.id === state.profile.waypoint)) ? state.profile.waypoint : (state.quests[0] ? state.quests[0].id : null);
   renderTabs(); render(); recenter(true); quietLocate();
+  if ($("fx").hidden) fitWeekCheck();
   try { if (/fitness/.test(location.hash) || localStorage.getItem("questmap-view") === "fitness") setView("fitness"); } catch (e) {}
   if (state.profile.tracking) startTracking();
   try { const st = localStorage.getItem("questmap-sheet"); if (st === "collapsed" || st === "expanded") setSheet(st); } catch (e) {}
   // re-check penalties when the app comes back to the foreground (e.g. on a new week)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); render(); checkUpdate(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { settleWeeks(); if ($("fx").hidden) fitWeekCheck(); render(); checkUpdate(); } });
   checkUpdate();
   // keep the map anchored while the sheet slides, instead of re-centring every frame
   let rzRaf = 0;
