@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-AFaqnV5k3LGgRULyFjnQvMhSzDUB6XKpmHNQD2tuZ8Q='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-b37Ij7DRmadPFGysfsMbCYcetbfOgVFfu3EDJ3R1gRw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -345,6 +345,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 .cat-row .move[disabled]{opacity:.25}
 .look-pick{display:grid;gap:10px}
 .field > span .link-btn{float:right;font-size:12px;text-transform:none;letter-spacing:0}
+.icons{gap:6px}.icon-pick{width:36px;height:36px}
 </style>
 </head>
 <body>
@@ -484,7 +485,6 @@ details.passed summary::-webkit-details-marker { display: none; }
     fun: '<path d="M9 18V5.5l11-2v12.5"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
     food: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 7.5V13H17"/>',
     heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
-    book: '<path d="M4 5.5A2 2 0 0 1 6 3.5h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20.5a2 2 0 0 1 2-2h13v2"/>',
     work: '<rect x="3.5" y="7.5" width="17" height="12" rx="1.5"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>',
     leaf: '<path d="M5 19c0-8 5-13.5 15-14-1 10-6 15-13.5 15"/><path d="M5 19c3-4 6-6.5 9-8"/>',
     pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -492,9 +492,45 @@ details.passed summary::-webkit-details-marker { display: none; }
     paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 12c-3 0-5.5 3.5-5.5 5.8 0 1.6 1.3 2.2 2.6 2.2 1.2 0 1.9-.6 2.9-.6s1.7.6 2.9.6c1.3 0 2.6-.6 2.6-2.2 0-2.3-2.5-5.8-5.5-5.8z"/>',
     chores: '<g transform="rotate(30 12 12)"><path d="M12 1.5v8.5"/><path d="M8.5 10h7l2.8 10.5H5.7z"/><path d="M7.6 13.6h8.8M10 16.5l-.6 4M14 16.5l.6 4"/></g>',
     sport: '<path d="M2.5 19.5 9 8l4 6 2.5-3.5 6 9z"/><path d="M7.2 11.2 9 12.5l1.8-1.3"/>',
-    party: '<path d="M4 20.5 8.5 7.5l8 8z"/><path d="M13 4.5l.5-1.5M17.5 8.5l2-.5M15.5 5.5 18 3M19 12l1.5 1"/>'
+    party: '<path d="M4 20.5 8.5 7.5l8 8z"/><path d="M13 4.5l.5-1.5M17.5 8.5l2-.5M15.5 5.5 18 3M19 12l1.5 1"/>',
+    book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5V20"/>',
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+    bed: '<path d="M3 18.5V6M3 14h18v4.5M21 14v-2.5a3 3 0 0 0-3-3h-7V14"/><circle cx="7" cy="11" r="1.8"/>',
+    moon: '<path d="M19.5 14.5A7.8 7.8 0 1 1 9.5 4.5a6.2 6.2 0 0 0 10 10z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    laundry: '<rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M4.5 7.5h15M8 5.3h.01M11 5.3h.01"/><circle cx="12" cy="14" r="4"/>',
+    cart: '<path d="M2.5 4h2.5l2.2 11h11l2-8H6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>',
+    cake: '<path d="M4 20.5v-8h16v8M3 20.5h18M4 15.5c2 1.3 4 1.3 6 0s4-1.3 6 0 3 1 4 0M8 12.5v-3M12 12.5v-3M16 12.5v-3"/>',
+    wine: '<path d="M7.5 3.5h9c0 5-1.5 8-4.5 8s-4.5-3-4.5-8zM12 11.5v8M8.5 20.5h7"/>',
+    run: '<circle cx="15" cy="4.5" r="1.8"/><path d="M5.5 20.5 9 15l3 2v4M12.5 17l-1-5 3-3.5 2.5 3.5h3M9.5 10.5l3-2M11.5 12l-2.5 3"/>',
+    bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6.5l3 7M9 9.5l3.5 7H5.5M14 6.5h2.5l-1 3"/>',
+    swim: '<path d="M2.5 18c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0"/><path d="M6.5 14.5 11 10.5 9 7.5l4.5-1.5 4 6"/><circle cx="18" cy="7" r="1.8"/>',
+    yoga: '<circle cx="12" cy="4.8" r="2"/><path d="M12 8v6M5 10.5l7 2 7-2M5 19.5c2.5-2 4.5-2.5 7-2.5s4.5.5 7 2.5"/>',
+    health: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>',
+    pill: '<rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+    water: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
+    school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c3.5 2.5 7.5 2.5 11 0v-5M21.5 9v5"/>',
+    pencil: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
+    lang: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
+    laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.2"/><path d="M2.5 19h19M10.5 8.3 8.5 10.2l2 1.8M13.5 8.3l2 1.9-2 1.8"/>',
+    card: '<rect x="2.5" y="5.5" width="19" height="13" rx="1.5"/><path d="M2.5 10h19M6 15h4"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+    chat: '<path d="M4 5h16v10.5H10L5.5 19.5v-4H4z"/>',
+    friends: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19.5c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M15.5 5.3a3 3 0 0 1 0 5.4M17.5 14.3c1.8.8 3 2.7 3 5.2"/>',
+    gift: '<rect x="4" y="9" width="16" height="11.5"/><path d="M3 9h18M12 9v11.5M12 9C10.5 6 7 5 7 7.5S12 9 12 9zM12 9c1.5-3 5-4 5-1.5S12 9 12 9z"/>',
+    game: '<path d="M6.5 8h11a4 4 0 0 1 3.9 4.8l-.8 4a2.2 2.2 0 0 1-3.8 1L14.5 15.5h-5L7.2 17.8a2.2 2.2 0 0 1-3.8-1l-.8-4A4 4 0 0 1 6.5 8z"/><path d="M7.5 10.5v3M6 12h3M15.5 11.5h.01M17.5 13h.01"/>',
+    film: '<rect x="3" y="6.5" width="18" height="12.5" rx="1.5"/><path d="M8 3l4 3.5L16 3"/>',
+    camera: '<path d="M3.5 8h4l1.5-2.5h6L16.5 8h4v11h-17z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    paint: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.5 0 2-1 1.5-2s0-2.5 1.5-2.5h2a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="12" r=".8"/><circle cx="9.5" cy="7.8" r=".8"/><circle cx="14.5" cy="7.8" r=".8"/>',
+    plant: '<path d="M7 13.5h10l-1.2 7H8.2z"/><path d="M12 13.5V9M12 9C12 6 10 4 6.5 4c0 3 2 5 5.5 5zM12 11c0-2.5 1.8-4 4.5-4 0 2.5-1.8 4-4.5 4z"/>',
+    car: '<path d="M4 16.5v-4l2-5h12l2 5v4z"/><path d="M4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    trophy: '<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6h-3a3 3 0 0 0 3 4M16.5 6h3a3 3 0 0 1-3 4M12 13.5V17M8.5 20.5h7M10 17h4l.5 3.5h-5z"/>',
+    bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+    fire: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-3.6 3-5.6 3.5-9.3 2 1.2 3 3 3 4.5 1-1 1.5-2 1.5-3.5 3 2 5 5 5 8.3 0 3.5-2.5 6.2-6.5 6.2z"/>'
   };
-  const CAT_ICONS = ["sport", "chores", "gym", "money", "errand", "cafe", "clothes", "fun", "food", "heart", "book", "work", "leaf", "pin", "plane", "paw", "party"];
+  const CAT_ICONS = ["home", "bed", "moon", "sun", "chores", "laundry", "cart", "errand", "cafe", "food", "cake", "wine", "gym", "run", "bike", "swim", "yoga", "sport", "heart", "health", "pill", "water", "book", "school", "pencil", "lang", "laptop", "work", "money", "card", "phone", "chat", "friends", "party", "gift", "fun", "game", "film", "camera", "paint", "leaf", "plant", "paw", "clothes", "car", "plane", "pin", "calendar", "clock", "trophy", "bolt", "fire", "fav"];
   const CAT_COLORS = ["#ff5fa2", "#f4c64f", "#5ec8ff", "#9be38b", "#c79bff", "#ffb547", "#3ee0d0", "#ff7a5c", "#8fa8ff", "#e6e8f0"];
   const svgIcon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || ICONS.pin) + '</svg>';
   // categories live in profile.cats so they can be added, renamed and removed
@@ -522,7 +558,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1120";
+  const APP_VERSION = "2026.12.28-1123";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
