@@ -269,6 +269,11 @@ details.passed summary::-webkit-details-marker { display: none; }
 .ctrl { -webkit-text-stroke: 1.5px #0a0a0a; text-shadow: 0 2px 0 #0a0a0a, 0 0 8px rgba(0,0,0,.55); }
 .pin-dist { font-size: 14px; -webkit-text-stroke: 3px #0a0a0a; paint-order: stroke fill; text-shadow: 0 0 6px rgba(0,0,0,.5); }
 .fx .big { -webkit-text-stroke: 2.5px #0a0a0a; }
+.card h2 { flex: 1; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+.card-fav { font-family: var(--body); font-size: 18px; line-height: 1; padding: 5px 9px; letter-spacing: 0; }
+.modes { flex-wrap: nowrap; }
+.modes button { flex: 1 1 0; min-width: 0; padding: 5px 0; font-size: 13px; letter-spacing: .03em; }
+.hud .goal { font-size: 17px; }
 </style>
 </head>
 <body>
@@ -423,7 +428,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.27-1951";
+  const APP_VERSION = "2026.12.27-2008";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -709,6 +714,13 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, parts[0] + " " + parts[1]);
     return parts.slice(0, 1).join(", ");
   }
+  // the store / place name to headline the card: saved name, else the first part of a search result's address
+  function placeName(q, p) {
+    if (!p) return "";
+    if (p.name) return p.name;
+    const parts = String(p.address || "").split(",").map((x) => x.trim());
+    return parts.length > 2 && parts[0] && !/^\d/.test(parts[0]) && /^\d/.test(parts[1]) ? parts[0] : "";
+  }
   const shortAddr = (a) => String(a || "").split(",").slice(0, 3).join(",").trim();
 
   function wireSearch(inputId, btnId, resultsId, onPick, errId) {
@@ -773,24 +785,31 @@ details.passed summary::-webkit-details-marker { display: none; }
       const n = weekCount(q), need = q.perWeek || 1;
       const remaining = Math.max(0, need - n), left = daysLeftInWeek() - (doneToday(q) ? 1 : 0);
       const cls = n >= need ? " met" : (remaining > left && !isWarmup(q) ? " risk" : "");
-      hud.appendChild(el("div", { class: "stroke goal" + cls, text: (q.cat === "gym" ? "GYM" : q.title.toUpperCase().slice(0, 14)) + " " + n + "/" + need }));
+      hud.appendChild(el("div", { class: "stroke goal" + cls, text: (q.cat === "gym" ? "GYM" : hudLabel(q.title)) + " " + n + "/" + need }));
       if (q.streakWeeks) hud.appendChild(el("div", { class: "stroke sub", text: q.streakWeeks + "-WEEK STREAK" }));
     });
   }
 
+  function hudLabel(t) {
+    const w = String(t).toUpperCase().split(/\s+/).filter((x) => !/^(THE|A|AN|ON|MY|TO|OF|AT)$/.test(x));
+    let out = w[0] || String(t).toUpperCase();
+    if (w[1] && (out + " " + w[1]).length <= 9) out += " " + w[1];
+    return out.slice(0, 9);
+  }
   function renderCard() {
     const card = $("card");
     const q = state.quests.find((x) => x.id === state.selected);
     if (!q || state.placing || state.cardHidden) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = "";
+    const t0 = tgt(q), place = placeName(q, t0);
     card.appendChild(el("div", { class: "card-head" }, [
       el("span", { class: "badge", style: "--c:" + catOf(q).color, html: svgIcon(catOf(q).icon), "aria-hidden": "true" }),
-      el("h2", { text: q.title }),
-      tgt(q) ? el("button", { type: "button", class: "card-fav", "aria-pressed": String(!!tgt(q).fav), title: "Show this place in your Faves tab", text: tgt(q).fav ? "★ FAVE" : "☆ FAVE", onclick: () => toggleFav(q, tgt(q)) }) : null,
+      el("h2", { text: place || q.title }),
+      t0 ? el("button", { type: "button", class: "card-fav", "aria-pressed": String(!!t0.fav), "aria-label": t0.fav ? "Remove from Faves" : "Add to Faves", title: t0.fav ? "In your Faves" : "Add to Faves", text: t0.fav ? "★" : "☆", onclick: () => toggleFav(q, t0) }) : null,
       el("button", { type: "button", class: "card-x", "aria-label": "Close card", title: "Close", text: "×", onclick: () => { state.cardHidden = true; renderCard(); } })
     ]));
     const dl = distLabel(q);
-    let meta = (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + " · " + catOf(q).label + (dl && !(hasLoc(q) && origin()) ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
+    let meta = (place ? q.title + " · " : "") + (q.type === "goal" ? q.perWeek + "× a week" : TYPE_SINGULAR[q.type]) + (dl && !(hasLoc(q) && origin()) ? " · " + dl : "") + " · +" + (q.xp || 0) + " XP";
     card.appendChild(el("div", { class: "meta", text: meta }));
     if (hasLoc(q) && origin()) {
       const modes = el("div", { class: "modes", role: "group", "aria-label": "Travel mode" });
@@ -819,13 +838,12 @@ details.passed summary::-webkit-details-marker { display: none; }
     }
     if (q.note) card.appendChild(el("p", { style: "margin-top:6px", text: q.note }));
     const nLoc = locs(q).length, t = tgt(q);
-    if (!t) card.appendChild(el("div", { class: "addr", text: "No place set, so you can do this anywhere. Tap Edit to add one." }));
+    if (!t) card.appendChild(el("div", { class: "addr", text: "No place set. Do it anywhere." }));
     else if (nLoc > 1) {
-      card.appendChild(el("div", { class: "addr", style: "color:var(--text);font-weight:600", text: locLabel(q, t) }));
-      const line = el("div", { class: "addr", text: (streetLine(t) ? streetLine(t) + " · " : "") + (state.selLoc != null ? "1 of " + nLoc + " places " : "closest of " + nLoc + " places ") });
+      const line = el("div", { class: "addr", text: state.selLoc != null ? "1 of " + nLoc + " places · " : "Closest of " + nLoc + " places" });
       if (state.selLoc != null) line.appendChild(el("button", { type: "button", class: "link-btn", text: "Go to closest", onclick: () => { state.selLoc = null; render(); } }));
       card.appendChild(line);
-    } else card.appendChild(el("div", { class: "addr", text: t.name ? t.name + (streetLine(t) ? " · " + streetLine(t) : "") : (shortAddr(t.address) || "Pinned on the map") }));
+    }
     const actions = el("div", { class: "card-actions" });
     if (state.confirmDelete) {
       actions.appendChild(el("span", { style: "font-size:12px", text: "Abandon this quest?" }));
@@ -926,7 +944,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     const h = el("h3", { text: "Faves" }); if (favs.length) h.appendChild(el("small", { text: favs.length + (favs.length === 1 ? " PLACE" : " PLACES") }));
     g.appendChild(h);
     if (favs.length) favs.forEach((x) => g.appendChild(row(x.q, x.i)));
-    else g.appendChild(el("p", { class: "hint", style: "padding:4px 2px 8px", text: "Nothing starred yet. Tap a place on the map or in another tab, then tap ☆ FAVE on its card. Your home gym is a good first one." }));
+    else g.appendChild(el("p", { class: "hint", style: "padding:4px 2px 8px", text: "Nothing starred yet. Tap a place on the map or in another tab, then tap ☆ on its card. Your home gym is a good first one." }));
     list.appendChild(g);
 
     const favIds = new Set(favs.map((x) => x.q.id)), seen = new Set(), sug = [];
