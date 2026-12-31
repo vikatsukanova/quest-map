@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-/KCeP6vzGV+7UvCwEnKOAcwCw3VZIpEZwjvaXpUb2kE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-9QmqvXbTaV4V30I37rVwMvk5TK93fdsQJQnwiTKAv/Y='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -345,20 +345,20 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fundo { background: none; border: 0; color: #8e8e93; font-size: 13px; text-decoration: underline; padding: 10px 2px 0; }
 /* stat bars, like a game HUD */
 /* small stat bars on the map (top left); tap to collapse to icons */
-.mstats { pointer-events: auto; display: grid; gap: 7px; width: 118px;
+.mstats { position: absolute; top: 12px; left: max(12px, env(safe-area-inset-left, 0px)); z-index: 500; display: grid; gap: 7px; width: 118px;
   background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.mbar { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; color: var(--c); }
+.mbar { display: flex; align-items: center; gap: 6px; color: var(--c); }
 .mbar-ico { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #1d1d22;
   border: 2px solid var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 55%, transparent); }
 .mbar-ico svg { width: 11px; height: 11px; }
 .mbar-track { flex: 1; min-width: 0; }
-.mbar-cap { display: block; margin-left: auto; width: var(--w); height: 8px; position: relative; overflow: hidden; border: 1.5px solid var(--c);
+.mbar-cap { display: block; width: var(--w); height: 8px; position: relative; overflow: hidden; border: 1.5px solid var(--c);
   background: color-mix(in srgb, var(--c) 28%, #15151a); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 50%, transparent); transition: width .6s ease; }
-.mbar-fill { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(115deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 80%, #fff) 4px 6px);
-  border-left: 2px solid #15151a; transition: width .6s ease; }
-.mbar-fill.full { border-left: 0; }
+.mbar-fill { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(115deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 80%, #fff) 4px 6px);
+  border-right: 2px solid #15151a; transition: width .6s ease; }
+.mbar-fill.full { border-right: 0; }
 .mbar-lbl { display: none; }
-.mstats.min { width: auto; gap: 5px; justify-items: end; }
+.mstats.min { width: auto; gap: 5px; }
 .mstats.min .mbar-track { display: none; }
 @media (min-width: 900px) {
   .mstats { width: 230px; gap: 10px; }
@@ -366,7 +366,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   .mbar-ico { width: 30px; height: 30px; }
   .mbar-ico svg { width: 15px; height: 15px; }
   .mbar-cap { height: 11px; }
-  .mbar-lbl { display: block; font: 600 11px var(--body); color: #c9cfdd; margin-top: 3px; text-shadow: 0 1px 2px #000; white-space: nowrap; text-align: right; }
+  .mbar-lbl { display: block; font: 600 11px var(--body); color: #c9cfdd; margin-top: 3px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   .mbar-lbl b { color: var(--c); }
 }
 .fbars { display: grid; gap: 12px; margin: 2px 0 22px; max-width: 560px; }
@@ -423,7 +423,8 @@ details.passed summary::-webkit-details-marker { display: none; }
 .ibtn.del{color:var(--danger)}
 .ibtn.go{color:var(--teal-text)}
 .cat-edit input{width:100%;background:#0e1119;border:1px solid var(--line);color:var(--text);padding:10px 12px;font:16px var(--body);border-radius:0}
-.card{max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.map-wrap .card{top:calc(var(--stats-h, 0px) + 22px)}
+.card{max-height:calc(100% - var(--stats-h, 0px) - 34px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .card.min{overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:6px 12px;border:1px solid var(--line);background:#0e1119;color:var(--text);font-size:14px;border-radius:999px}
@@ -455,8 +456,8 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div id="map"></div>
     <div class="hud-col">
       <div class="hud" id="hud"></div>
-      <button class="mstats" id="mapStats" type="button" aria-label="Fitness stats. Tap to show or hide."></button>
     </div>
+    <button class="mstats" id="mapStats" type="button" aria-label="Fitness stats. Tap to show or hide."></button>
     <div class="card" id="card" hidden></div>
     <div class="map-ctrls">
       <button class="ctrl" id="btnLocateOnce" type="button">Locate me <kbd>L</kbd></button>
@@ -669,7 +670,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.30-2002";
+  const APP_VERSION = "2026.12.30-2034";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1533,6 +1534,7 @@ details.passed summary::-webkit-details-marker { display: none; }
         ])
       ]));
     });
+    $("mapWrap").style.setProperty("--stats-h", box.offsetHeight + "px");
     box.title = tip.join("\n") + "\n(tap to " + (statsMin ? "show" : "hide") + " bars)";
   }
   $("mapStats").addEventListener("click", () => {
