@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-5HJOjz8jt9UTqASop1DDQhaZdsm5CAKMzgbOMEGpZnA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-u71pdzOccz1dBaNKIzimFG94rVDVNEcCcPADOCi/jUU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -638,7 +638,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.28-1550";
+  const APP_VERSION = "2026.12.30-1955";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1439,8 +1439,11 @@ details.passed summary::-webkit-details-marker { display: none; }
   function trackDays(t) {
     const tr = fitData()[t.id];
     if (t.daily) return new Set(Object.keys(tr.days).filter((d) => habitMet(tr, tr.days[d])));
-    const set = new Set(tr.log);
-    linked(t).forEach((q) => (q.log || []).forEach((d) => set.add(d)));
+    // a linked goal quest on the map is the single source of truth, so both screens always show the same count
+    const L = linked(t);
+    if (!L.length) return new Set(tr.log);
+    const set = new Set();
+    L.forEach((q) => (q.log || []).forEach((d) => set.add(d)));
     return set;
   }
   function weekN(days, wk) { const e = dayStr(addDays(parseDay(wk), 7)); let n = 0; days.forEach((d) => { if (d >= wk && d < e) n++; }); return n; }
@@ -1544,7 +1547,7 @@ details.passed summary::-webkit-details-marker { display: none; }
       b.appendChild(span); b.insertAdjacentHTML("beforeend", stt.icon);
       if (stt.cls !== "rest") b.addEventListener("click", () => logTrack(t));
       card.appendChild(b);
-      if (g.doneT && fitData()[t.id].log.includes(today())) card.appendChild(el("button", { type: "button", class: "fundo", text: "Undo today", onclick: () => undoTrack(t) }));
+      if (g.doneT) card.appendChild(el("button", { type: "button", class: "fundo", text: "Undo today", onclick: () => undoTrack(t) }));
       list.appendChild(card);
     });
   }
@@ -1552,9 +1555,9 @@ details.passed summary::-webkit-details-marker { display: none; }
     const f = fitData(), tr = f[t.id];
     if (trackDays(t).has(today())) return;
     // if a matching quest on the map is open today, check that in too (it gives the XP)
-    const q = linked(t).find((x) => !doneToday(x));
+    const L = linked(t);
+    if (L.length) { checkIn(L.find((x) => !doneToday(x))); return; }
     tr.log.push(today()); tr.log = tr.log.slice(-400);
-    if (q) { checkIn(q); return; }
     const before = levelOf(state.profile.xp), xp = 100;
     state.profile.xp = (state.profile.xp || 0) + xp; save();
     const g = trackInfo(t), after = levelOf(state.profile.xp);
