@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-B8tJak8DFCCpOm5xGUOMhWVlNqLWy8dhJwJ93BdWdIk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-/KCeP6vzGV+7UvCwEnKOAcwCw3VZIpEZwjvaXpUb2kE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -92,7 +92,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .home-ico svg { width: 30px; height: 30px; filter: drop-shadow(0 0 6px rgba(62,224,208,.8)); }
 .me-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--cyan); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(62,224,208,.3); }
 
-.hud { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); text-align: right; pointer-events: none; z-index: 500; display: grid; gap: 3px; justify-items: end; }
+.hud-col { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 500; display: grid; gap: 10px; justify-items: end; pointer-events: none; }
+.hud { text-align: right; pointer-events: none; display: grid; gap: 3px; justify-items: end; }
 .stroke { font-family: var(--display); font-weight: 800; font-style: italic; color: #fff; -webkit-text-stroke: 1.5px #0a0a0a; paint-order: stroke fill; letter-spacing: .02em; line-height: 1; text-shadow: 0 2px 0 #0a0a0a; font-variant-numeric: tabular-nums; }
 .hud .xp { font-size: 30px; }
 .hud .goal { font-size: 19px; }
@@ -143,8 +144,8 @@ a.link-btn { color: var(--cyan); }
 .collapsed .sheet { height: 43px; }
 .expanded .sheet { height: calc(100% - 82px); border-radius: 14px 14px 0 0; margin-top: -14px; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
 .sheet.dragging, .sheet.dragging .handle { transition: none; }
-.card, .hud, .map-ctrls, .leaflet-control-attribution { transition: opacity .25s ease; }
-.expanded .map-wrap .card, .expanded .map-wrap .hud, .expanded .map-wrap .map-ctrls, .expanded .leaflet-control-attribution { opacity: 0; pointer-events: none; }
+.card, .hud, .mstats, .map-ctrls, .leaflet-control-attribution { transition: opacity .25s ease; }
+.expanded .map-wrap .card, .expanded .map-wrap .hud, .expanded .map-wrap .mstats, .expanded .map-wrap .map-ctrls, .expanded .leaflet-control-attribution { opacity: 0; pointer-events: none; }
 /* entrances */
 .card:not([hidden]) { animation: cardIn .28s cubic-bezier(.2,.9,.25,1); }
 @keyframes cardIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
@@ -343,6 +344,31 @@ details.passed summary::-webkit-details-marker { display: none; }
 .fmeta-btn { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; display: block; }
 .fundo { background: none; border: 0; color: #8e8e93; font-size: 13px; text-decoration: underline; padding: 10px 2px 0; }
 /* stat bars, like a game HUD */
+/* small stat bars on the map (top left); tap to collapse to icons */
+.mstats { pointer-events: auto; display: grid; gap: 7px; width: 118px;
+  background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mbar { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; color: var(--c); }
+.mbar-ico { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #1d1d22;
+  border: 2px solid var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 55%, transparent); }
+.mbar-ico svg { width: 11px; height: 11px; }
+.mbar-track { flex: 1; min-width: 0; }
+.mbar-cap { display: block; margin-left: auto; width: var(--w); height: 8px; position: relative; overflow: hidden; border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 28%, #15151a); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 50%, transparent); transition: width .6s ease; }
+.mbar-fill { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(115deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 80%, #fff) 4px 6px);
+  border-left: 2px solid #15151a; transition: width .6s ease; }
+.mbar-fill.full { border-left: 0; }
+.mbar-lbl { display: none; }
+.mstats.min { width: auto; gap: 5px; justify-items: end; }
+.mstats.min .mbar-track { display: none; }
+@media (min-width: 900px) {
+  .mstats { width: 230px; gap: 10px; }
+  .mbar { gap: 9px; }
+  .mbar-ico { width: 30px; height: 30px; }
+  .mbar-ico svg { width: 15px; height: 15px; }
+  .mbar-cap { height: 11px; }
+  .mbar-lbl { display: block; font: 600 11px var(--body); color: #c9cfdd; margin-top: 3px; text-shadow: 0 1px 2px #000; white-space: nowrap; text-align: right; }
+  .mbar-lbl b { color: var(--c); }
+}
 .fbars { display: grid; gap: 12px; margin: 2px 0 22px; max-width: 560px; }
 .fbar { display: flex; align-items: center; gap: 12px; }
 .fbar-ico { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--c);
@@ -427,7 +453,10 @@ details.passed summary::-webkit-details-marker { display: none; }
 
   <div class="map-wrap" id="mapWrap">
     <div id="map"></div>
-    <div class="hud" id="hud"></div>
+    <div class="hud-col">
+      <div class="hud" id="hud"></div>
+      <button class="mstats" id="mapStats" type="button" aria-label="Fitness stats. Tap to show or hide."></button>
+    </div>
     <div class="card" id="card" hidden></div>
     <div class="map-ctrls">
       <button class="ctrl" id="btnLocateOnce" type="button">Locate me <kbd>L</kbd></button>
@@ -457,12 +486,11 @@ details.passed summary::-webkit-details-marker { display: none; }
     <div class="fit-ava" id="fitAva" aria-hidden="true">Y</div>
   </header>
   <div class="fit-body">
-    <div class="fbars" id="fitBars" aria-label="Your stats"></div>
     <h3>Today</h3>
     <div class="ftoday" id="fitToday"></div>
     <h3>Fitness</h3>
     <div class="fit-list" id="fitList"></div>
-    <p class="fit-note">Tap water and steps on the Today card as soon as you've done them. After 8 pm the app asks about anything you haven't answered, and the next morning it asks about yesterday if you missed it. Tap the grey box on a workout card after a workout. Gym quests on the map count as Strength, and sports or running quests count as Cardio. Tap the small target text on any card to change it. Hit your targets every week to grow your bars up to level 4. Miss a week and you lose gains: back to level 1.</p>
+    <p class="fit-note">Tap water and steps on the Today card as soon as you've done them. After 8 pm the app asks about anything you haven't answered, and the next morning it asks about yesterday if you missed it. Tap the grey box on a workout card after a workout. Gym quests on the map count as Strength, and sports or running quests count as Cardio. Tap the small target text on any card to change it. Hit your targets every week to level up to 4; the three bars on the map grow with your level. Miss a week and you lose gains: back to level 1.</p>
   </div>
 </div>
 
@@ -641,7 +669,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.30-1959";
+  const APP_VERSION = "2026.12.30-2002";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1344,7 +1372,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     btn.textContent = "Set waypoint";
   }
 
-  function render() { renderHud(); renderMap(); renderCard(); renderList(); renderFooter(); renderFit(); }
+  function render() { renderHud(); renderMapStats(); renderMap(); renderCard(); renderList(); renderFooter(); renderFit(); }
 
   // ---------- actions ----------
   function select(id, pan, li) {
@@ -1479,22 +1507,39 @@ details.passed summary::-webkit-details-marker { display: none; }
     if (inf.some((i) => i.risk || i.missedLast) || (!fresh && gap >= 4)) return { text: "Losing gains", cls: "warn" };
     return { text: "Healthy", cls: "" };
   }
-  // ---- stat bars: the bar grows with your level, the striped part is this week's progress
-  function renderBars() {
-    const box = $("fitBars"); box.innerHTML = "";
+  // ---- stat bars (on the map): the bar grows with your level, the striped part is this week's progress
+  function barRows() {
     const hab = HABITS.map(trackInfo);
-    const rows = WORKOUTS.map((t) => { const g = trackInfo(t); return { t, level: g.level, frac: g.n / g.need, txt: g.n + "/" + g.need + " this week" }; });
+    const rows = WORKOUTS.map((t) => { const g = trackInfo(t); return { t, level: g.level, frac: g.n / g.need, txt: g.n + "/" + g.need }; });
     const hn = hab.reduce((a, g) => a + Math.min(g.n, g.need), 0), hneed = hab.reduce((a, g) => a + g.need, 0);
-    rows.push({ t: { title: "Daily habits", color: "#b89bff", icon: EYE }, level: Math.min(...hab.map((g) => g.level)), frac: hn / hneed, txt: hn + "/" + hneed + " this week" });
-    rows.forEach((r) => {
-      const capW = 55 + (r.level - 1) * 15, fw = Math.max(0, Math.min(1, r.frac)) * 100;
-      const cap = el("div", { class: "fbar-cap", style: "width:" + capW + "%" }, [el("div", { class: "fbar-fill" + (fw >= 100 ? " full" : ""), style: "width:" + fw + "%" })]);
-      const lbl = el("div", { class: "fbar-lbl" }, [el("span", { text: r.t.title.replace(" Workout", "") }), el("span", {}, [el("b", { text: "LV " + r.level }), document.createTextNode(" · " + r.txt)])]);
-      box.appendChild(el("div", { class: "fbar", style: "--c:" + r.t.color, title: r.t.title + ": level " + r.level + "/4, " + r.txt }, [
-        el("div", { class: "fbar-ico", html: r.t.icon }), el("div", { class: "fbar-track" }, [cap, lbl])
+    rows.push({ t: { title: "Daily habits", color: "#b89bff", icon: EYE }, level: Math.min(...hab.map((g) => g.level)), frac: hn / hneed, txt: hn + "/" + hneed });
+    return rows;
+  }
+  let statsMin = false;
+  try { statsMin = localStorage.getItem("questmap-stats") === "min"; } catch (e) {}
+  function renderMapStats() {
+    const box = $("mapStats"); box.innerHTML = "";
+    box.classList.toggle("min", statsMin);
+    box.setAttribute("aria-expanded", String(!statsMin));
+    const tip = [];
+    barRows().forEach((r) => {
+      const fw = Math.max(0, Math.min(1, r.frac)) * 100, name = r.t.title.replace(" Workout", "");
+      tip.push(name + ": level " + r.level + "/4, " + r.txt + " this week");
+      box.appendChild(el("span", { class: "mbar", style: "--c:" + r.t.color + ";--w:" + (55 + (r.level - 1) * 15) + "%" }, [
+        el("span", { class: "mbar-ico", html: r.t.icon }),
+        el("span", { class: "mbar-track" }, [
+          el("span", { class: "mbar-cap" }, [el("span", { class: "mbar-fill" + (fw >= 100 ? " full" : ""), style: "width:" + fw + "%" })]),
+          el("span", { class: "mbar-lbl" }, [el("b", { text: "LV " + r.level }), document.createTextNode(" " + name + " " + r.txt)])
+        ])
       ]));
     });
+    box.title = tip.join("\n") + "\n(tap to " + (statsMin ? "show" : "hide") + " bars)";
   }
+  $("mapStats").addEventListener("click", () => {
+    statsMin = !statsMin;
+    try { localStorage.setItem("questmap-stats", statsMin ? "min" : "full"); } catch (e) {}
+    renderMapStats();
+  });
   // ---- today's habits
   function renderToday() {
     const box = $("fitToday"); box.innerHTML = "";
@@ -1540,7 +1585,7 @@ details.passed summary::-webkit-details-marker { display: none; }
     $("fitName").textContent = name;
     $("fitAva").textContent = initials(name).slice(0, 2);
     const st = bodyState(); $("fitState").textContent = st.text; $("fitState").className = "fit-state " + st.cls;
-    renderBars(); renderToday();
+    renderToday();
     const list = $("fitList"); list.innerHTML = "";
     const infos = WORKOUTS.map(trackInfo);
     const fi = infos.findIndex((g) => !g.doneT && g.risk), focus = fi >= 0 ? fi : infos.findIndex((g) => !g.doneT && !g.met);
