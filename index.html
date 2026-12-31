@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-u71pdzOccz1dBaNKIzimFG94rVDVNEcCcPADOCi/jUU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-B8tJak8DFCCpOm5xGUOMhWVlNqLWy8dhJwJ93BdWdIk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' https://nominatim.openstreetmap.org https://routing.openstreetmap.de; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1119">
@@ -315,6 +315,8 @@ details.passed summary::-webkit-details-marker { display: none; }
   background: linear-gradient(140deg, #e9e4dc, #b9b2a8); box-shadow: 0 0 0 2px #444; }
 .fit-map { background: #1c1c1e; border: 0; border-radius: 999px; color: #f2f2f4; padding: 8px 12px; font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
 .fit-map svg { width: 16px; height: 16px; }
+.fit-upd { background: #ff8fb4; color: #000; }
+.fsrc { font-size: 12px; color: #8e8e93; margin-top: 10px; line-height: 1.4; }
 .fit-body { flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .fit-body h3 { font-size: 18px; font-weight: 600; color: #d6d6da; margin: 0 4px 12px; }
 .fit-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 560px; }
@@ -450,6 +452,7 @@ details.passed summary::-webkit-details-marker { display: none; }
 <div class="fit" id="fit" hidden>
   <header class="fit-head">
     <button class="fit-who" id="fitWho" type="button" title="Tap to change your name"><span class="fit-name" id="fitName">You</span><span class="fit-state" id="fitState">Healthy</span></button>
+    <button class="fit-map fit-upd" id="fitUpdate" type="button" hidden>Update</button>
     <button class="fit-map" id="fitMap" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.2 20 4l-7.2 16.5-1.9-7.4z"/></svg>Map</button>
     <div class="fit-ava" id="fitAva" aria-hidden="true">Y</div>
   </header>
@@ -638,7 +641,7 @@ details.passed summary::-webkit-details-marker { display: none; }
   const PEN_OPTIONS = [0, 50, 100, 150, 250];
   const DEFAULT_CENTER = [45.5235, -73.5810]; // Plateau, Montréal
   const LS_KEY = "questmap-v2", LS_OLD = "questmap-v1";
-  const APP_VERSION = "2026.12.30-1955";
+  const APP_VERSION = "2026.12.30-1959";
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -1446,6 +1449,15 @@ details.passed summary::-webkit-details-marker { display: none; }
     L.forEach((q) => (q.log || []).forEach((d) => set.add(d)));
     return set;
   }
+  // which days count this week, and where each came from (the quest name, or logged on this screen)
+  function weekSources(t) {
+    const wk = thisWeek(), e = dayStr(addDays(parseDay(wk), 7)), L = linked(t), out = [];
+    [...trackDays(t)].filter((d) => d >= wk && d < e).sort().forEach((d) => {
+      const names = L.filter((q) => (q.log || []).includes(d)).map((q) => q.title);
+      out.push(parseDay(d).toLocaleDateString(undefined, { weekday: "short" }) + " (" + (names.join(", ") || "logged here") + ")");
+    });
+    return out;
+  }
   function weekN(days, wk) { const e = dayStr(addDays(parseDay(wk), 7)); let n = 0; days.forEach((d) => { if (d >= wk && d < e) n++; }); return n; }
   function trackInfo(t) {
     const f = fitData(), tr = f[t.id], need = tr.perWeek || 1, days = trackDays(t), wk = thisWeek();
@@ -1547,6 +1559,8 @@ details.passed summary::-webkit-details-marker { display: none; }
       b.appendChild(span); b.insertAdjacentHTML("beforeend", stt.icon);
       if (stt.cls !== "rest") b.addEventListener("click", () => logTrack(t));
       card.appendChild(b);
+      const src = weekSources(t);
+      card.appendChild(el("div", { class: "fsrc", text: src.length ? "Counted this week: " + src.join(" · ") : "Nothing counted yet this week" }));
       if (g.doneT) card.appendChild(el("button", { type: "button", class: "fundo", text: "Undo today", onclick: () => undoTrack(t) }));
       list.appendChild(card);
     });
@@ -2117,12 +2131,13 @@ details.passed summary::-webkit-details-marker { display: none; }
       const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
       const j = await r.json();
       latestVersion = j.version;
-      $("btnUpdate").hidden = !latestVersion || latestVersion === APP_VERSION;
+      $("btnUpdate").hidden = $("fitUpdate").hidden = !latestVersion || latestVersion === APP_VERSION;
       return latestVersion !== APP_VERSION;
     } catch (e) { return null; }
   }
   function applyUpdate() { save(); location.replace(location.pathname + "?v=" + encodeURIComponent(latestVersion || Date.now())); }
   $("btnUpdate").addEventListener("click", applyUpdate);
+  $("fitUpdate").addEventListener("click", applyUpdate);
   $("s-ver").textContent = "Version " + APP_VERSION;
   $("s-checkUpdate").addEventListener("click", async () => {
     $("s-updMsg").textContent = "Checking…";
